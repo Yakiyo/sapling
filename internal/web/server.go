@@ -187,6 +187,15 @@ func (s *Server) basePageData(title, mode, activeNav string) PageData {
 	}
 }
 
+// flashTrace returns the trace of the query that led to this page through a
+// redirect (such as a profile UPDATE), or fallback when there is none.
+func (s *Server) flashTrace(sess auth.Session, fallback *model.QueryTrace) *model.QueryTrace {
+	if trace, ok := s.sessions.TakeFlash(sess.ID).(*model.QueryTrace); ok && trace != nil {
+		return trace
+	}
+	return fallback
+}
+
 func (s *Server) render(w http.ResponseWriter, status int, page string, data any) {
 	tmpl, ok := s.templates[page]
 	if !ok {

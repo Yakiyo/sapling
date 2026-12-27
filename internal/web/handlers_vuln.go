@@ -77,12 +77,12 @@ func (s *Server) handleVulnHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
+	user, _, err := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
 	if err != nil {
 		// Fall back to session identity if row was deleted via SQL console.
 		user = model.Credential{ID: sess.UserID, Name: sess.UserName}
 	}
-	s.renderVulnDashboard(w, r, user, nil)
+	s.renderVulnDashboard(w, r, user, s.flashTrace(sess, nil))
 }
 
 func (s *Server) handleVulnLogout(w http.ResponseWriter, r *http.Request) {
@@ -97,13 +97,15 @@ func (s *Server) handleVulnProfileEditForm(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	profile, err := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
+	profile, trace, err := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
 	if err != nil {
 		profile = model.Credential{ID: sess.UserID, Name: sess.UserName}
 	}
 
+	base := s.pageData(w, r, "Edit Profile (Vulnerable)", "vuln", "vuln")
+	base.Trace = trace
 	data := ProfileEditPageData{
-		PageData:           s.pageData(w, r, "Edit Profile (Vulnerable)", "vuln", "vuln"),
+		PageData:           base,
 		Profile:            profile,
 		HomeURL:            "/unsafe_home.php",
 		FormMethod:         http.MethodPost,
@@ -137,7 +139,7 @@ func (s *Server) handleVulnProfileEditSubmit(w http.ResponseWriter, r *http.Requ
 		if errors.Is(err, db.ErrStackedQuery) {
 			status = http.StatusBadRequest
 		}
-		profile, gerr := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
+		profile, _, gerr := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
 		if gerr != nil {
 			profile = model.Credential{ID: sess.UserID, Name: sess.UserName}
 		}
@@ -157,6 +159,7 @@ func (s *Server) handleVulnProfileEditSubmit(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	s.sessions.SetFlash(sess.ID, trace)
 	http.Redirect(w, r, "/unsafe_home.php", http.StatusFound)
 }
 

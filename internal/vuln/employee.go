@@ -80,18 +80,32 @@ func ListVisibleEmployees(ctx context.Context, conn *sql.DB, currentUser model.C
 
 // GetEmployeeByID fetches a single employee record for Vulnerable Mode profile
 // editing without password columns.
-func GetEmployeeByID(ctx context.Context, conn *sql.DB, id int) (model.Credential, error) {
+func GetEmployeeByID(ctx context.Context, conn *sql.DB, id int) (model.Credential, *model.QueryTrace, error) {
 	query := fmt.Sprintf(
 		"SELECT id, name, eid, salary, birth, ssn, phonenumber, address, email, nickname FROM credential WHERE id = %d LIMIT 1",
 		id,
 	)
+	trace := model.NewQueryTrace(model.TraceModeVuln, "Load Profile", query)
+	fail := func(err error) (model.Credential, *model.QueryTrace, error) {
+		trace.Error = err.Error()
+		return model.Credential{}, trace, err
+	}
+
 	rows, err := conn.QueryContext(ctx, query)
 	if err != nil {
-		return model.Credential{}, err
+		return fail(err)
 	}
 	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
-		return model.Credential{}, sql.ErrNoRows
+		if err := rows.Err(); err != nil {
+			return fail(err)
+		}
+		return fail(sql.ErrNoRows)
 	}
-	return scanCredentialFlexible(rows)
+	cred, err := scanCredentialFlexible(rows)
+	if err != nil {
+		return fail(err)
+	}
+	trace.RowCount = 1
+	return cred, trace, nil
 }

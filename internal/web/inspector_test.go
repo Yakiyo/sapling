@@ -142,3 +142,44 @@ func TestQueryLogicLab_DryRunComparator(t *testing.T) {
 		t.Error("expected Blocked (Stacked) indicator for stacked query dry-run")
 	}
 }
+
+func TestQueryInspector_ShowsQueriesBehindRedirects(t *testing.T) {
+	srv := newTestServer(t, false)
+	handler := srv.Routes()
+	get := func(path string, sid *http.Cookie) string {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(sid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+
+	// A successful injected UPDATE (Task 3.1) appears once on the next dashboard.
+	vulnSID := vulnLoginHTTP(t, handler, "Alice", "seedalice")
+	if body := get("/unsafe_edit_frontend.php", vulnSID); !strings.Contains(body, "SQL Query Inspector") {
+		t.Error("vulnerable edit form has no inspector")
+	}
+	postForm(handler, "/unsafe_edit_backend.php", url.Values{"NickName": {"N', Salary=5 WHERE Name='Alice' #"}}, vulnSID)
+	body := get("/unsafe_home.php", vulnSID)
+	for _, want := range []string{"UPDATE credential SET nickname=&#39;N&#39;, Salary=5", "Rewrote MySQL", "Rows affected:</strong> 1"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("dashboard after vulnerable edit missing %q", want)
+		}
+	}
+	if strings.Contains(get("/unsafe_home.php", vulnSID), "UPDATE credential") {
+		t.Error("UPDATE trace should be shown only once")
+	}
+
+	// Secure Mode: the login lookup, then the parameterized UPDATE.
+	secureSID, csrfCookie, token := loginSecure(t, handler, "Alice", "seedalice")
+	body = get("/secure/home", secureSID)
+	if !strings.Contains(body, "Secure Login") || !strings.Contains(body, "[REDACTED]") || strings.Contains(body, "seedalice") {
+		t.Error("secure dashboard should show the login query with its password redacted")
+	}
+	postForm(handler, "/secure/profile/edit", url.Values{
+		"csrf_token": {token}, "NickName": {"Al"}, "Email": {"alice@seed.test"},
+	}, secureSID, csrfCookie)
+	if body := get("/secure/home?updated=1", secureSID); !strings.Contains(body, "UPDATE credential SET nickname = ?") {
+		t.Error("secure dashboard missing the UPDATE trace")
+	}
+}

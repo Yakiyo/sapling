@@ -47,6 +47,8 @@ type Session struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	CSRFToken string
+
+	flash any
 }
 
 // IsAdmin reports whether the session belongs to the Admin account
@@ -134,6 +136,31 @@ func (s *Store) Get(r *http.Request, mode Mode) (Session, bool) {
 	}
 
 	return sess, true
+}
+
+// SetFlash attaches a one-time value to a session so that it survives a
+// redirect. It is dropped together with the session.
+func (s *Store) SetFlash(sessionID string, v any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sess, ok := s.sessions[sessionID]; ok {
+		sess.flash = v
+		s.sessions[sessionID] = sess
+	}
+}
+
+// TakeFlash returns and clears the value stored by SetFlash, or nil.
+func (s *Store) TakeFlash(sessionID string) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sess, ok := s.sessions[sessionID]
+	if !ok {
+		return nil
+	}
+	v := sess.flash
+	sess.flash = nil
+	s.sessions[sessionID] = sess
+	return v
 }
 
 // Rotate replaces the caller's existing session ID and CSRF token with fresh

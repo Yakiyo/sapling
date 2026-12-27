@@ -113,10 +113,12 @@ func (s *Server) handleSecureLoginSubmit(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if _, err := s.sessions.Create(w, auth.ModeSecure, cred.ID, cred.Name); err != nil {
+	sess, err := s.sessions.Create(w, auth.ModeSecure, cred.ID, cred.Name)
+	if err != nil {
 		http.Error(w, "failed to create session", http.StatusInternalServerError)
 		return
 	}
+	s.sessions.SetFlash(sess.ID, trace)
 
 	http.Redirect(w, r, "/secure/home", http.StatusFound)
 }
@@ -159,7 +161,7 @@ func (s *Server) handleSecureHome(w http.ResponseWriter, r *http.Request) {
 
 	base := s.basePageData("Secure Dashboard", "secure", "secure")
 	base.ResetCSRFToken = csrfToken
-	base.Trace = trace
+	base.Trace = s.flashTrace(sess, trace)
 
 	data := DashboardPageData{
 		PageData:     base,
@@ -231,6 +233,7 @@ func (s *Server) handleSecureProfileEditSubmit(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	s.sessions.SetFlash(sess.ID, trace)
 	http.Redirect(w, r, "/secure/home?updated=1", http.StatusFound)
 }
 
