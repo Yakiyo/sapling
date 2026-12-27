@@ -54,7 +54,7 @@ type Session struct {
 // IsAdmin reports whether the session belongs to the Admin account
 // (case-insensitive to match MySQL collation and credential.Name).
 func (s Session) IsAdmin() bool {
-	return strings.EqualFold(strings.TrimSpace(s.UserName), "Admin")
+	return strings.EqualFold(s.UserName, "Admin")
 }
 
 // Store is a thread-safe in-memory session store with mode-isolated cookies.

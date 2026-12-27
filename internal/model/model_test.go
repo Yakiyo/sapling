@@ -13,7 +13,9 @@ func TestCredential_IsAdminAndJSONRedaction(t *testing.T) {
 	}{
 		{"Admin", true},
 		{"admin", true},
-		{" ADMIN ", true},
+		{"ADMIN", true},
+		{" ADMIN ", false},
+		{"Admin ", false},
 		{"Alice", false},
 		{"Boby", false},
 		{"", false},

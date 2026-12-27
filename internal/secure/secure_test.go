@@ -125,6 +125,27 @@ func TestListVisibleEmployees_RBAC(t *testing.T) {
 	}
 }
 
+func TestListVisibleEmployees_AdminLookalikeGetsOwnRowOnly(t *testing.T) {
+	conn := openSeededDB(t)
+	ctx := context.Background()
+
+	// What an injected UPDATE in Vulnerable Mode could do to the shared table.
+	if _, err := conn.ExecContext(ctx, "UPDATE credential SET Name = 'Admin ' WHERE ID = 2"); err != nil {
+		t.Fatalf("rename failed: %v", err)
+	}
+	cred, _, err := Authenticate(ctx, conn, "Admin ", "seedalice")
+	if err != nil {
+		t.Fatalf("Authenticate failed: %v", err)
+	}
+	list, _, err := ListVisibleEmployees(ctx, conn, cred.ID)
+	if err != nil {
+		t.Fatalf("ListVisibleEmployees failed: %v", err)
+	}
+	if len(list) != 1 || list[0].ID != 2 {
+		t.Fatalf("lookalike 'Admin ' saw %d records, want only its own", len(list))
+	}
+}
+
 func TestUpdateProfile_SQLiNeutralized_SR31_SR32_SR33(t *testing.T) {
 	conn := openSeededDB(t)
 	ctx := context.Background()

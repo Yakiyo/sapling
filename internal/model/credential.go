@@ -38,8 +38,9 @@ type Credential struct {
 
 // IsAdmin reports whether the credential belongs to the Admin account
 // using case-insensitive comparison matching MySQL's default collation.
+// Whitespace is significant: 'Admin ' is a different, non-admin account.
 func (c Credential) IsAdmin() bool {
-	return strings.EqualFold(strings.TrimSpace(c.Name), "Admin")
+	return strings.EqualFold(c.Name, "Admin")
 }
 
 // ProfileUpdate contains the allowlisted fields a user may update on their own
