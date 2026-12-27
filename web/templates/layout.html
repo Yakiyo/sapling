@@ -54,7 +54,7 @@
   <div class="mode-banner mode-banner-portal" role="status">
     <div class="container">
       <strong>LOCAL LAB PORTAL</strong>
-      <span>Bound strictly to loopback (<code>{{.BindAddr}}</code>){{if .SecureOnly}} &middot; <strong>--secure-only</strong> active (vulnerable routes disabled){{end}}.</span>
+      <span>{{if .LoopbackOnly}}Bound strictly to loopback{{else}}<strong>Other computers can reach this lab</strong>{{end}} (<code>{{.BindAddr}}</code>){{if .SecureOnly}} &middot; <strong>--secure-only</strong> active (vulnerable routes disabled){{end}}.</span>
     </div>
   </div>
   {{end}}

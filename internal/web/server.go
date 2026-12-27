@@ -34,6 +34,7 @@ type PageData struct {
 	BindAddr       string
 	VulnEnabled    bool
 	SecureOnly     bool
+	LoopbackOnly   bool
 	DBOK           bool
 	EmployeeCount  int
 	SQLiteVersion  string
@@ -152,7 +153,7 @@ func (s *Server) Routes() http.Handler {
 
 	// Secure Employee App routes (always enabled, including --secure-only).
 	requireSecure := func(h http.HandlerFunc) http.Handler {
-		return s.sessions.RequireSession(auth.ModeSecure, "/secure/login", h)
+		return noStore(s.sessions.RequireSession(auth.ModeSecure, "/secure/login", h))
 	}
 	mux.HandleFunc("GET /secure/login", s.handleSecureLoginForm)
 	mux.Handle("POST /secure/login", auth.ProtectCSRF(http.HandlerFunc(s.handleSecureLoginSubmit)))
@@ -168,7 +169,28 @@ func (s *Server) Routes() http.Handler {
 		fileServer.ServeHTTP(w, r)
 	}))
 
-	return mux
+	return securityHeaders(mux)
+}
+
+// securityHeaders stops other sites from framing Sapling's pages (clickjacking)
+// and allows only its own scripts and styles. SQL injection is unaffected.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// noStore keeps employee records out of the browser cache, so the Back button
+// does not show them after logging out.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, mode, activeNav string) PageData {
@@ -183,13 +205,14 @@ func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, mode, a
 
 func (s *Server) basePageData(title, mode, activeNav string) PageData {
 	return PageData{
-		Title:       title,
-		Mode:        mode,
-		ActiveNav:   activeNav,
-		Version:     s.version,
-		BindAddr:    s.cfg.Addr(),
-		VulnEnabled: s.cfg.VulnEnabled(),
-		SecureOnly:  s.cfg.SecureOnly,
+		Title:        title,
+		Mode:         mode,
+		ActiveNav:    activeNav,
+		Version:      s.version,
+		BindAddr:     s.cfg.Addr(),
+		VulnEnabled:  s.cfg.VulnEnabled(),
+		SecureOnly:   s.cfg.SecureOnly,
+		LoopbackOnly: config.IsLoopbackHost(s.cfg.Host),
 	}
 }
 

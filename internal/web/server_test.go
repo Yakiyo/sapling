@@ -240,3 +240,15 @@ func TestHandler_RejectsForeignHostHeader(t *testing.T) {
 		t.Errorf("--allow-non-localhost: got %d, want 200", code)
 	}
 }
+
+func TestBanner_SaysWhenNotLoopback(t *testing.T) {
+	srv := newTestServer(t, true)
+	const claim, warning = "Bound strictly to loopback", "Other computers can reach this lab"
+	if body := getPage(srv.Routes(), "/").Body.String(); !strings.Contains(body, claim) || strings.Contains(body, warning) {
+		t.Error("the default bind must be shown as loopback")
+	}
+	srv.cfg.Host, srv.cfg.AllowNonLocalhost = "0.0.0.0", true
+	if body := getPage(srv.Routes(), "/").Body.String(); strings.Contains(body, claim) || !strings.Contains(body, warning) {
+		t.Error("a non-loopback bind must not be shown as loopback")
+	}
+}

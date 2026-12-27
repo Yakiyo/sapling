@@ -1,7 +1,7 @@
 # Project Plan: Self-Contained SQL Injection Learning Platform (SEED Labs Compatible)
 
 > [!IMPORTANT]
-> **Status:** Sprints 1–9 and 8b (SEED Task 4) are implemented. Sprints 10–11 (formal acceptance suite, release packaging) remain.
+> **Status:** Sprints 1–10 and 8b (SEED Task 4) are implemented. Sprint 11 (release packaging) remains.
 
 ### Companion Planning Artifacts
 - **[COMPATIBILITY_SPEC.md](./COMPATIBILITY_SPEC.md):** Drop-in SEED Labs 20.04 schema, baseline fixtures, HTTP route/parameter compatibility, and MySQL-vs-SQLite technical investigation.
@@ -374,7 +374,7 @@ flowchart LR
   - Create `internal/acceptance/regression_test.go` proving identical payloads succeed in Vuln Mode and fail safely in Secure Mode.
   - Run `go test -race ./...` and `go vet ./...`.
   - Audit `internal/secure` for zero string-concatenated SQL, verify `--secure-only` and loopback guards, and confirm zero real PII.
-- **Files:** `internal/acceptance/seed_tasks_test.go`, `internal/acceptance/regression_test.go`.
+- **Files:** `internal/acceptance/lab_test.go` (test server and browser), `seed_tasks_test.go`, `regression_test.go`, `security_test.go`. Audit results are in [TEST_MATRIX.md](./TEST_MATRIX.md) Section 4.
 - **Dependencies:** Sprint 9.
 - **Deliverables:** Green formal acceptance and differential regression suite.
 - **Acceptance Criteria:** 100% pass rate on `go test -race ./...` and `go vet ./...`; every row of [TEST_MATRIX.md](./TEST_MATRIX.md) Section 1 covered.
