@@ -1,7 +1,7 @@
 # Project Plan: Self-Contained SQL Injection Learning Platform (SEED Labs Compatible)
 
 > [!IMPORTANT]
-> **Status:** Sprints 1–8 are implemented. Sprints 9–11 (learning portal, formal acceptance suite, release packaging) remain.
+> **Status:** Sprints 1–8 and 8b (SEED Task 4) are implemented. Sprints 9–11 (learning portal, formal acceptance suite, release packaging) remain.
 
 ### Companion Planning Artifacts
 - **[COMPATIBILITY_SPEC.md](./COMPATIBILITY_SPEC.md):** Drop-in SEED Labs 20.04 schema, baseline fixtures, HTTP route/parameter compatibility, and MySQL-vs-SQLite technical investigation.
@@ -15,11 +15,12 @@
 ### Vision
 Build a lightweight, self-contained educational web application that serves as a **practical drop-in replacement** for the **SEED Labs 20.04 SQL Injection Attack Lab** (`Web_SQL_Injection`), while also providing a modern side-by-side **Secure Mode** and live **SQL Query Inspector**.
 
-A student can download a single OS-native binary (Windows 11, Linux, or macOS)—without installing Go, Docker, WSL, Apache, PHP, or MySQL—launch it locally, and complete all seven original SEED assignment exercises verbatim.
+A student can download a single OS-native binary (Windows 11, Linux, or macOS)—without installing Go, Docker, WSL, Apache, PHP, or MySQL—launch it locally, and complete all seven original SEED attack exercises verbatim, plus the Task 4 countermeasure as an in-browser exercise.
 
 ### In Scope
 - **SEED Labs Drop-In Compatibility:** Preserves the `credential` table, employee names/fixtures (`Admin`, `Alice`, `Boby`, `Ryan`, `Samy`, `Ted`), `GET /unsafe_home.php` login & `curl` workflow, `/unsafe_edit_backend.php` profile editing, exact form parameter names (`username`, `Password`, `NickName`, `Email`, `Address`, `PhoneNumber`), MySQL `#` comments, `SHA1()`, and single-statement execution restriction (Task 2.3).
 - **Built-In SQL Console (`sapling sql` CLI & `/sql` Web UI):** Allows completing Task 1 (`SELECT * FROM credential WHERE Name='Alice';`) without installing `mysql` or `sqlite3`.
+- **Task 4 Countermeasure Exercise (`/exercises/prepared-statement`):** Students rewrite the vulnerable login query with `?` placeholders and Sapling checks it against real logins and attacks. It replaces editing `defense/unsafe.php`, which a compiled binary cannot offer.
 - **Dual-Mode Comparison (`/vuln/*` & SEED aliases vs. `/secure/*`):** Equivalent functionality implemented in isolated vulnerable and secure packages so students can test identical payloads against both.
 - **SQL Query Inspector & Learning Portal:** Live inspection of intended vs. executed SQL, collapsible hints, and side-by-side vulnerable/secure explanations mapped to all 7 SEED tasks.
 - **Automated Database Lifecycle:** Auto-creates and seeds SQLite on first run, with idempotent `seed` and repeatable `reset` via CLI and web UI.
@@ -38,6 +39,7 @@ A student can download a single OS-native binary (Windows 11, Linux, or macOS)�
 |---|---|---|
 | **FR-1** | SEED Drop-In App | Preserve SEED login (`GET /unsafe_home.php`), Admin all-records view, employee self-view, profile editing (`/unsafe_edit_frontend.php`, `/unsafe_edit_backend.php`), and exact parameter names. |
 | **FR-2** | 7 Original Tasks | Faithfully reproduce all 7 SEED tasks: Task 1 (SQL query), Task 2.1 (Web Admin bypass), Task 2.2 (`curl` GET bypass), Task 2.3 (stacked query rejection), Task 3.1 (Alice salary), Task 3.2 (Boby salary = 1), Task 3.3 (Boby password takeover & login). |
+| **FR-2b** | SEED Task 4 | Let students fix the vulnerable login query themselves with a prepared statement and verify the fix (`/exercises/prepared-statement`). |
 | **FR-3** | Secure Counterpart | Implement equivalent hardened features under `/secure/*` using parameterized queries, `bcrypt`, input validation, ownership/RBAC checks, and safe error handling. |
 | **FR-4** | Query Inspector | Display intended SQL template, executed SQL (including `#` rewrite notices in Vuln Mode or `?` placeholders + redacted params in Secure Mode), row counts, and diagnostic errors. |
 | **FR-5** | Learning Portal | Provide exercise guides mapped 1-to-1 to SEED tasks with objectives, collapsible hints, and vulnerable-vs-secure code diffs. |
@@ -144,6 +146,7 @@ erDiagram
 | `GET /health` | System | JSON health check (`status`, `db_ok`, `employee_count`, `vuln_enabled`); 503 `degraded` when the table is missing. |
 | `GET /sql` / `POST /sql` | Lab Tool | Built-in Web SQL Console (CSRF-protected, disabled by `--secure-only`) for **Task 1** (supports `SHOW TABLES`, `DESCRIBE credential`, `SELECT ...`). |
 | `GET /exercises`, `GET /exercises/{slug}` | Learning | Exercise catalog & detailed guides mapped to SEED Tasks 1, 2.1–2.3, 3.1–3.3, and Query Logic. |
+| `GET` / `POST /exercises/prepared-statement` | Learning | **Task 4:** fix-the-query exercise, checked against a throwaway in-memory database (CSRF-protected, disabled by `--secure-only`). |
 | `POST /lab/reset` | Lab Control | Transactional DB reset restoring all 6 baseline SEED fixtures + clearing sessions. |
 | `GET /index.html`, `GET /vuln/login` | Vulnerable | Login page (`username`, `Password`). |
 | `GET /unsafe_home.php`, `GET /vuln/home` | Vulnerable | **Tasks 2.1, 2.2, 2.3:** Vulnerable `SELECT` login; displays all records for `Admin`, own record for others. |
@@ -240,7 +243,8 @@ flowchart LR
     S5 --> S6["S6: Vuln Login, SEED GET & SQL Console (Tasks 1, 2.1-2.3)"]
     S6 --> S7["S7: Vuln Edit UPDATE & Reset (Tasks 3.1-3.3)"]
     S7 --> S8["S8: Query Inspector & Logic Lab"]
-    S8 --> S9["S9: Learning Portal & SEED Guides"]
+    S8 --> S8b["S8b: Prepared Statement Exercise (Task 4)"]
+    S8b --> S9["S9: Learning Portal & SEED Guides"]
     S9 --> S10["S10: Formal Acceptance & Regression Suite"]
     S10 --> S11["S11: Cross-Platform Binary Packaging & E2E"]
 ```
@@ -342,6 +346,17 @@ flowchart LR
 - **Testing:** `httptest` assertions on inspector output in both modes.
 - **Challenges:** Highlighting user input cleanly without introducing XSS.
 
+### Sprint 8b: Prepared Statement Exercise (Task 4)
+- **Objective:** Give students the hands-on part of SEED Task 4: turning a vulnerable query into a prepared statement.
+- **Tasks:**
+  - Implement `internal/vuln/defense.go`: takes the student's query, in which `$input_uname` and `$hashed_pwd` are pasted in as PHP would and `?` placeholders are bound, and runs it against a freshly seeded in-memory database.
+  - Build `GET/POST /exercises/prepared-statement` with the vulnerable starting query, a value selector per placeholder, collapsible hints, pass/fail results, and the equivalent PHP once solved.
+- **Files:** `internal/vuln/defense.go`, `internal/web/handlers_defense.go`, `web/templates/prepared_statement.html`.
+- **Dependencies:** Sprint 8.
+- **Acceptance Criteria:** `AT-4` passes; the student's own lab database is never touched.
+- **Testing:** Unit tests for solved, vulnerable, and half-fixed queries; HTTP tests for the page.
+- **Challenges:** Explaining common mistakes, such as `'?'` in quotes or swapped values, instead of only reporting failure.
+
 ### Sprint 9: Learning Portal, SEED Exercise Guides & Code Diffs
 - **Objective:** Build the educational portal mapping directly to SEED Tasks 1, 2.1, 2.2, 2.3, 3.1, 3.2, and 3.3 plus Secure Mode comparisons.
 - **Tasks:** Author `internal/exercises/catalog.go`, `web/templates/exercises_list.html`, `web/templates/exercise_detail.html` with objectives, exact `curl` / browser instructions, collapsible hints, observable checklists, and side-by-side vulnerable vs. secure Go/SQL snippets.
@@ -405,6 +420,7 @@ Full specifications, exact payloads, and pass/fail criteria are maintained in:
 
 - [ ] Standalone `CGO_ENABLED=0` binaries for **Windows 11, Linux, and macOS** launch with zero external dependencies (no Go, Docker, Apache, PHP, or MySQL) and auto-seed the `credential` table.
 - [ ] All **7 original SEED Labs tasks** (`AT-1` through `AT-3.3`) pass verbatim—including `GET /unsafe_home.php` via browser and `curl`, `#` comments, `SHA1()`, and stacked-query rejection (Task 2.3).
+- [ ] **SEED Task 4** (`AT-4`) can be completed in the browser: the starting query fails the checks and a correct prepared statement passes them.
 - [ ] All **Secure Mode** counterparts (`SR-2.1` through `SR-3.3`) neutralize every SEED payload using parameterized queries, `bcrypt`, and authorization checks.
 - [ ] The **SQL Query Inspector** and **Learning Portal** clearly explain every exercise and code difference.
 - [ ] `go test -race ./...`, `go vet ./...`, and `go test -tags=e2e ./tests/...` pass 100% against disposable local databases.

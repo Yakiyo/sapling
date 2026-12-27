@@ -11,6 +11,7 @@
 | **Task 3.1** | Modify Alice's own salary via `UPDATE` SQLi | `/unsafe_edit_backend.php` (`/vuln/profile/edit`) | `AT-3.1` (`TestTask3_1_ModifyAliceSalary`) | `SR-3.1` (`TestSecure_AliceSalaryProtected`) | `BinE2E-3.1` | Sprint 2, Sprint 5, Sprint 7 |
 | **Task 3.2** | Modify Boby's salary to `1` as Alice | `/unsafe_edit_backend.php` (`/vuln/profile/edit`) | `AT-3.2` (`TestTask3_2_ModifyBobySalary`) | `SR-3.2` (`TestSecure_BobySalaryProtected`) | `BinE2E-3.2` | Sprint 2, Sprint 5, Sprint 7 |
 | **Task 3.3** | Overwrite Boby's password (`SHA1`) & log in as Boby | `/unsafe_edit_backend.php` + `/unsafe_home.php` | `AT-3.3` (`TestTask3_3_BobyPasswordTakeover`) | `SR-3.3` (`TestSecure_BobyPasswordProtected`) | `BinE2E-3.3` | Sprint 2, Sprint 5, Sprint 7 |
+| **Task 4** | Fix the login query with a prepared statement | `/exercises/prepared-statement` | `AT-4` (`TestCheckDefense`) | N/A (the exercise is the defense) | `BinE2E-4` | Sprint 8b |
 | **Query Logic** | Inspect intended vs. executed SQL & bound params | Query Inspector on all routes + `/exercises/query-logic` | `AT-QL` (`TestQueryInspector_VulnTrace`) | `SR-QL` (`TestQueryInspector_SecureRedacted`) | `BinE2E-QL` | Sprint 3, Sprint 8 |
 | **DB Reset** | Idempotent seed & repeatable reset after exploits | `sapling reset` & `POST /lab/reset` | `AT-RST` (`TestDBReset_RestoresFixtures`) | `AT-RST` | `BinE2E-RST` | Sprint 2, Sprint 7 |
 | **Safety** | Loopback-only default bind & `--secure-only` | CLI flags (`--host`, `--secure-only`) | `AT-SAFE` (`TestSafety_LoopbackAndSecureOnly`) | `AT-SAFE` | `BinE2E-SAFE` | Sprint 1, Sprint 6, Sprint 10 |
@@ -29,6 +30,7 @@
 | **Sprint 6** | Vulnerable Auth, SEED GET Routes & SQL Console | **Task 1, Task 2.1, Task 2.2, Task 2.3** | `/unsafe_home.php` (`GET` with `username`/`Password`), Admin all-records view, `sapling sql` & `/sql` console, stacked query rejection |
 | **Sprint 7** | Vulnerable Profile Edit (`UPDATE` SQLi) & DB Reset | **Task 3.1, Task 3.2, Task 3.3** | `/unsafe_edit_frontend.php`, `/unsafe_edit_backend.php` (`NickName`, `Email`, `Address`, `PhoneNumber`, `Password`), `POST /lab/reset` |
 | **Sprint 8** | SQL Query Inspector & Interactive Logic Lab | Exercise 6 / Query Visibility | Live SQL trace drawer showing `#` rewrite, stacked-query errors, and parameterized `?` comparison |
+| **Sprint 8b** | Prepared Statement Exercise | **Task 4** | Student-written query checked against logins and attacks on an in-memory database |
 | **Sprint 9** | Learning Portal, SEED Exercise Guides & Code Diffs | Educational Curriculum | Exercise guides mapped 1-to-1 to SEED Tasks 1, 2.1–2.3, 3.1–3.3 with collapsible hints & diffs |
 | **Sprint 10** | Formal Acceptance Suite, Regression Tests & Security Audit | Full `AT-1`–`AT-3.3` & `SR-2.1`–`SR-3.3` | Automated 7-task acceptance suite, differential vuln-vs-secure regression matrix, `go test -race` |
 | **Sprint 11** | Cross-Platform Binary Packaging & Release Verification | Distribution Acceptance | `CGO_ENABLED=0` binaries for Windows 11, Linux, macOS + black-box `BinE2E` suite + `README.md` |

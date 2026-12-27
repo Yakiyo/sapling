@@ -6,7 +6,7 @@
 
 ## Project Status
 
-Sprints 1–8 of 11 are done: the vulnerable SEED app (Tasks 1–3.3), the secure counterpart, the SQL console, and the Query Inspector all work. Exercise guides, the formal acceptance suite, and release binaries are still to come.
+Sprints 1–8 of 11 are done: the vulnerable SEED app (Tasks 1–3.3), the Task 4 prepared-statement exercise, the secure counterpart, the SQL console, and the Query Inspector all work. Exercise guides, the formal acceptance suite, and release binaries are still to come.
 
 ## Planning & Specifications
 

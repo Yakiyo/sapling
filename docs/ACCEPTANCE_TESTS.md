@@ -131,6 +131,23 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
 
 ---
 
+### AT-4: Task 4 — Fix the Query with a Prepared Statement
+- **Preconditions:** Vulnerable Mode enabled; any state of the lab database.
+- **Input / Operation:** Submit a query and the value for each `?` to `POST /exercises/prepared-statement` (with the page's `csrf_token`).
+- **Checks run on every submission** (against a throwaway in-memory database with the baseline fixtures):
+  1. `Alice` / `seedalice` and `Boby` / `seedboby` each return exactly their own row.
+  2. `Alice` with a wrong password returns nothing.
+  3. `Admin'#`, `' OR 1=1 #`, a stacked `UPDATE`, and the ordinary name `O'Brien` return nothing **and** cause no SQL error.
+  4. No variable is pasted into the SQL text.
+- **Expected Results:**
+  - The unmodified starting query passes the normal logins and fails the attack checks.
+  - `... WHERE name = ? AND Password = ?` bound to `$input_uname`, `$hashed_pwd` passes everything.
+  - Binding only the username still fails check 4.
+  - `'?'` in quotes, a missing value, and non-`SELECT` statements are refused with an explanation.
+- **Expected DB State:** The student's lab database is unchanged.
+
+---
+
 ## 3. Automated Testing Architecture
 
 ```mermaid
