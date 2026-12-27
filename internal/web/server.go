@@ -26,17 +26,18 @@ type Server struct {
 
 // PageData holds shared layout fields passed into every rendered HTML page.
 type PageData struct {
-	Title         string
-	Mode          string // "portal", "vuln", or "secure"
-	ActiveNav     string
-	Version       string
-	BindAddr      string
-	VulnEnabled   bool
-	SecureOnly    bool
-	DBOK          bool
-	EmployeeCount int
-	SQLiteVersion string
-	Trace         *model.QueryTrace
+	Title          string
+	Mode           string // "portal", "vuln", or "secure"
+	ActiveNav      string
+	Version        string
+	BindAddr       string
+	VulnEnabled    bool
+	SecureOnly     bool
+	DBOK           bool
+	EmployeeCount  int
+	SQLiteVersion  string
+	ResetCSRFToken string
+	Trace          *model.QueryTrace
 }
 
 // NewServer constructs a Server using the embedded templates and static assets.
@@ -83,16 +84,25 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
 	mux.HandleFunc("POST /sql", s.handleSQLConsoleExec)
+	mux.Handle("POST /lab/reset", auth.ProtectCSRF(http.HandlerFunc(s.handleLabReset)))
 
 	// Vulnerable SEED Labs drop-in routes + /vuln/* aliases (omitted in --secure-only mode).
 	// Intentionally NO CSRF middleware here so SEED curl/browser GET workflows work verbatim.
 	if s.cfg.VulnEnabled() {
+		requireVuln := func(h http.HandlerFunc) http.Handler {
+			return s.sessions.RequireSession(auth.ModeVuln, "/index.html", h)
+		}
 		mux.HandleFunc("GET /index.html", s.handleVulnLoginForm)
 		mux.HandleFunc("GET /vuln/login", s.handleVulnLoginForm)
 		mux.HandleFunc("GET /unsafe_home.php", s.handleVulnHome)
 		mux.HandleFunc("POST /unsafe_home.php", s.handleVulnHome)
 		mux.HandleFunc("GET /vuln/home", s.handleVulnHome)
 		mux.HandleFunc("POST /vuln/home", s.handleVulnHome)
+		mux.Handle("GET /unsafe_edit_frontend.php", requireVuln(s.handleVulnProfileEditForm))
+		mux.Handle("GET /vuln/profile/edit", requireVuln(s.handleVulnProfileEditForm))
+		mux.Handle("GET /unsafe_edit_backend.php", requireVuln(s.handleVulnProfileEditSubmit))
+		mux.Handle("POST /unsafe_edit_backend.php", requireVuln(s.handleVulnProfileEditSubmit))
+		mux.Handle("POST /vuln/profile/edit", requireVuln(s.handleVulnProfileEditSubmit))
 		mux.HandleFunc("GET /logout.php", s.handleVulnLogout)
 		mux.HandleFunc("POST /vuln/logout", s.handleVulnLogout)
 	}
@@ -116,6 +126,16 @@ func (s *Server) Routes() http.Handler {
 	}))
 
 	return mux
+}
+
+func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, mode, activeNav string) PageData {
+	d := s.basePageData(title, mode, activeNav)
+	if w != nil && r != nil {
+		if tok, err := auth.EnsureCSRFToken(w, r); err == nil {
+			d.ResetCSRFToken = tok
+		}
+	}
+	return d
 }
 
 func (s *Server) basePageData(title, mode, activeNav string) PageData {

@@ -44,7 +44,7 @@
 
       <div class="field">
         <label for="email">Email</label>
-        <input id="email" name="Email" type="email" value="{{.Profile.Email}}" required>
+        <input id="email" name="Email" type="{{if eq .Mode "vuln"}}text{{else}}email{{end}}" value="{{.Profile.Email}}" required>
       </div>
 
       <div class="field">

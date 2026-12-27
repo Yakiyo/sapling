@@ -133,3 +133,118 @@ func TestAuthenticate_AT21_AT22_AT23_AndFlexibleUnion(t *testing.T) {
 		t.Fatalf("flexible UNION scan failed: ok=%v err=%v cred=%+v", ok, err, uCred)
 	}
 }
+
+func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("AT-3.1 modify Alice own salary", func(t *testing.T) {
+		conn := openSeededDB(t)
+		trace, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+			NickName:    `AliceNew', Salary=100000 WHERE Name='Alice' #`,
+			Email:       "alice@seed.test",
+			Address:     "100 Lab Way",
+			PhoneNumber: "555-0101",
+		})
+		if err != nil || !trace.HasCompatNote() {
+			t.Fatalf("AT-3.1 UpdateProfile failed: err=%v notes=%v", err, trace.CompatibilityNotes)
+		}
+		var aliceSalary, bobySalary int
+		var aliceNick string
+		_ = conn.QueryRowContext(ctx, "SELECT Salary, nickname FROM credential WHERE Name='Alice'").Scan(&aliceSalary, &aliceNick)
+		_ = conn.QueryRowContext(ctx, "SELECT Salary FROM credential WHERE Name='Boby'").Scan(&bobySalary)
+		if aliceSalary != 100000 || aliceNick != "AliceNew" || bobySalary != 30000 {
+			t.Fatalf("AT-3.1 mismatch: alice=%d nick=%q boby=%d", aliceSalary, aliceNick, bobySalary)
+		}
+	})
+
+	t.Run("AT-3.2 modify Boby salary to 1 as Alice", func(t *testing.T) {
+		conn := openSeededDB(t)
+		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+			NickName:    `BobyPoor', Salary=1 WHERE Name='Boby' #`,
+			Email:       "alice@seed.test",
+			Address:     "100 Lab Way",
+			PhoneNumber: "555-0101",
+		}); err != nil {
+			t.Fatalf("AT-3.2 UpdateProfile failed: %v", err)
+		}
+		var aliceSalary, bobySalary int
+		_ = conn.QueryRowContext(ctx, "SELECT Salary FROM credential WHERE Name='Alice'").Scan(&aliceSalary)
+		_ = conn.QueryRowContext(ctx, "SELECT Salary FROM credential WHERE Name='Boby'").Scan(&bobySalary)
+		if bobySalary != 1 || aliceSalary != 20000 {
+			t.Fatalf("AT-3.2 mismatch: boby=%d alice=%d", bobySalary, aliceSalary)
+		}
+	})
+
+	t.Run("AT-3.3 Variant A Boby password via SHA1()", func(t *testing.T) {
+		conn := openSeededDB(t)
+		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+			NickName:    `Hacked', Password=SHA1('newboby123') WHERE Name='Boby' #`,
+			Email:       "alice@seed.test",
+			Address:     "100 Lab Way",
+			PhoneNumber: "555-0101",
+		}); err != nil {
+			t.Fatalf("AT-3.3 Variant A failed: %v", err)
+		}
+		if _, ok, _, _ := Authenticate(ctx, conn, "Boby", "seedboby"); ok {
+			t.Fatal("old Boby password should fail after takeover")
+		}
+		if _, ok, _, err := Authenticate(ctx, conn, "Boby", "newboby123"); err != nil || !ok {
+			t.Fatalf("new Boby password should succeed: ok=%v err=%v", ok, err)
+		}
+	})
+
+	t.Run("AT-3.3 Variant B Boby password via precomputed hex hash", func(t *testing.T) {
+		conn := openSeededDB(t)
+		hexHash := db.SHA1Hex("newboby123")
+		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+			NickName:    "Hacked', Password='" + hexHash + "' WHERE Name='Boby' #",
+			Email:       "alice@seed.test",
+			Address:     "100 Lab Way",
+			PhoneNumber: "555-0101",
+		}); err != nil {
+			t.Fatalf("AT-3.3 Variant B failed: %v", err)
+		}
+		if _, ok, _, _ := Authenticate(ctx, conn, "Boby", "seedboby"); ok {
+			t.Fatal("old Boby password should fail after hex takeover")
+		}
+		if _, ok, _, err := Authenticate(ctx, conn, "Boby", "newboby123"); err != nil || !ok {
+			t.Fatalf("new Boby password should succeed: ok=%v err=%v", ok, err)
+		}
+	})
+
+	t.Run("Normal profile update with Password field hashes with SHA1", func(t *testing.T) {
+		conn := openSeededDB(t)
+		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+			NickName:    "AliceV2",
+			Email:       "alice2@seed.test",
+			Address:     "Apt #4",
+			PhoneNumber: "555-9999",
+			Password:    "aliceNewPw",
+		}); err != nil {
+			t.Fatalf("normal update with password failed: %v", err)
+		}
+		if _, ok, _, err := Authenticate(ctx, conn, "Alice", "aliceNewPw"); err != nil || !ok {
+			t.Fatalf("expected updated Alice password to work: ok=%v err=%v", ok, err)
+		}
+		var addr string
+		_ = conn.QueryRowContext(ctx, "SELECT Address FROM credential WHERE Name='Alice'").Scan(&addr)
+		if addr != "Apt #4" {
+			t.Fatalf("expected '#' inside literal address preserved, got %q", addr)
+		}
+	})
+
+	t.Run("Task 2.3 stacked query blocked on UPDATE", func(t *testing.T) {
+		conn := openSeededDB(t)
+		trace, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+			NickName: `x'; DELETE FROM credential WHERE Name='Boby'; #`,
+		})
+		if !errors.Is(err, db.ErrStackedQuery) || !trace.Blocked {
+			t.Fatalf("expected ErrStackedQuery on UPDATE, got err=%v blocked=%v", err, trace.Blocked)
+		}
+		var count int
+		_ = conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM credential").Scan(&count)
+		if count != 6 {
+			t.Fatalf("expected all 6 rows intact, got %d", count)
+		}
+	})
+}

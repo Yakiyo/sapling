@@ -551,6 +551,26 @@ a.nav-link:focus-visible {
   background: #18573a;
 }
 
+.btn-reset {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.34rem 0.68rem;
+  margin-left: 0.25rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.btn-reset:hover {
+  background: var(--vuln-bg);
+  border-color: var(--vuln-border);
+  color: var(--vuln);
+}
+
 /* SQL Console */
 .sql-input {
   font-family: var(--font-mono) !important;

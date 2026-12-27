@@ -22,7 +22,7 @@ func (s *Server) handleVulnLoginForm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := LoginPageData{
-		PageData:   s.basePageData("SEED Employee Login", "vuln", "vuln"),
+		PageData:   s.pageData(w, r, "SEED Employee Login", "vuln", "vuln"),
 		Heading:    "Sign in to SEED Employee App",
 		Subheading: "Intentionally vulnerable GET login (unsafe_home.php) supporting Tasks 2.1, 2.2, and 2.3.",
 		FormMethod: http.MethodGet,
@@ -52,11 +52,11 @@ func (s *Server) handleVulnHome(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, db.ErrStackedQuery) {
 				status = http.StatusBadRequest
 			}
-			s.renderVulnLoginError(w, status, username, errMsg, trace)
+			s.renderVulnLoginError(w, r, status, username, errMsg, trace)
 			return
 		}
 		if !ok {
-			s.renderVulnLoginError(w, http.StatusUnauthorized, username, "Invalid username or password.", trace)
+			s.renderVulnLoginError(w, r, http.StatusUnauthorized, username, "Invalid username or password.", trace)
 			return
 		}
 
@@ -90,8 +90,78 @@ func (s *Server) handleVulnLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/index.html?logged_out=1", http.StatusFound)
 }
 
-func (s *Server) renderVulnLoginError(w http.ResponseWriter, status int, username, errMsg string, trace *model.QueryTrace) {
-	base := s.basePageData("SEED Employee Login", "vuln", "vuln")
+func (s *Server) handleVulnProfileEditForm(w http.ResponseWriter, r *http.Request) {
+	sess, ok := auth.SessionFromContext(r.Context())
+	if !ok {
+		http.Redirect(w, r, "/index.html", http.StatusFound)
+		return
+	}
+
+	profile, err := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
+	if err != nil {
+		profile = model.Credential{ID: sess.UserID, Name: sess.UserName}
+	}
+
+	data := ProfileEditPageData{
+		PageData:           s.pageData(w, r, "Edit Profile (Vulnerable)", "vuln", "vuln"),
+		Profile:            profile,
+		HomeURL:            "/unsafe_home.php",
+		FormMethod:         http.MethodPost,
+		FormAction:         "/unsafe_edit_backend.php",
+		ShowPasswordChange: false,
+	}
+	s.render(w, http.StatusOK, "profile_edit.html", data)
+}
+
+// handleVulnProfileEditSubmit serves GET/POST /unsafe_edit_backend.php and
+// POST /vuln/profile/edit (Tasks 3.1, 3.2, and 3.3).
+func (s *Server) handleVulnProfileEditSubmit(w http.ResponseWriter, r *http.Request) {
+	sess, ok := auth.SessionFromContext(r.Context())
+	if !ok {
+		http.Redirect(w, r, "/index.html", http.StatusFound)
+		return
+	}
+
+	_ = r.ParseForm()
+	input := vuln.ProfileEditInput{
+		NickName:    r.FormValue("NickName"),
+		Email:       r.FormValue("Email"),
+		Address:     r.FormValue("Address"),
+		PhoneNumber: r.FormValue("PhoneNumber"),
+		Password:    r.FormValue("Password"),
+	}
+
+	trace, err := vuln.UpdateProfile(r.Context(), s.db, sess.UserID, input)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, db.ErrStackedQuery) {
+			status = http.StatusBadRequest
+		}
+		profile, gerr := vuln.GetEmployeeByID(r.Context(), s.db, sess.UserID)
+		if gerr != nil {
+			profile = model.Credential{ID: sess.UserID, Name: sess.UserName}
+		}
+		base := s.pageData(w, r, "Edit Profile (Vulnerable)", "vuln", "vuln")
+		base.Trace = trace
+
+		data := ProfileEditPageData{
+			PageData:           base,
+			Profile:            profile,
+			HomeURL:            "/unsafe_home.php",
+			FormMethod:         http.MethodPost,
+			FormAction:         "/unsafe_edit_backend.php",
+			Error:              err.Error(),
+			ShowPasswordChange: false,
+		}
+		s.render(w, status, "profile_edit.html", data)
+		return
+	}
+
+	http.Redirect(w, r, "/unsafe_home.php", http.StatusFound)
+}
+
+func (s *Server) renderVulnLoginError(w http.ResponseWriter, r *http.Request, status int, username, errMsg string, trace *model.QueryTrace) {
+	base := s.pageData(w, r, "SEED Employee Login", "vuln", "vuln")
 	base.Trace = trace
 
 	data := LoginPageData{
@@ -109,7 +179,7 @@ func (s *Server) renderVulnLoginError(w http.ResponseWriter, status int, usernam
 func (s *Server) renderVulnDashboard(w http.ResponseWriter, r *http.Request, user model.Credential, loginTrace *model.QueryTrace) {
 	employees, listTrace, err := vuln.ListVisibleEmployees(r.Context(), s.db, user)
 	if err != nil {
-		s.renderVulnLoginError(w, http.StatusInternalServerError, user.Name, err.Error(), listTrace)
+		s.renderVulnLoginError(w, r, http.StatusInternalServerError, user.Name, err.Error(), listTrace)
 		return
 	}
 
@@ -118,7 +188,7 @@ func (s *Server) renderVulnDashboard(w http.ResponseWriter, r *http.Request, use
 		trace = listTrace
 	}
 
-	base := s.basePageData("SEED Employee Dashboard", "vuln", "vuln")
+	base := s.pageData(w, r, "SEED Employee Dashboard", "vuln", "vuln")
 	base.Trace = trace
 
 	data := DashboardPageData{

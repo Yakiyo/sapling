@@ -8,6 +8,12 @@ import (
 	"github.com/Yakiyo/sapling/internal/vuln"
 )
 
+// HomePageData extends PageData with optional portal notices.
+type HomePageData struct {
+	PageData
+	Notice string
+}
+
 // SQLConsolePageData powers sql_console.html for Task 1.
 type SQLConsolePageData struct {
 	PageData
@@ -38,12 +44,29 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	data := s.basePageData("Portal", "portal", "home")
-	data.DBOK = dbOK
-	data.EmployeeCount = count
-	data.SQLiteVersion = sqliteVer
+	base := s.pageData(w, r, "Portal", "portal", "home")
+	base.DBOK = dbOK
+	base.EmployeeCount = count
+	base.SQLiteVersion = sqliteVer
 
-	s.render(w, http.StatusOK, "home.html", data)
+	notice := ""
+	if r.URL.Query().Get("reset") == "1" {
+		notice = "Database reset to the 6 canonical SEED Labs employee records and all active sessions cleared."
+	}
+
+	s.render(w, http.StatusOK, "home.html", HomePageData{
+		PageData: base,
+		Notice:   notice,
+	})
+}
+
+func (s *Server) handleLabReset(w http.ResponseWriter, r *http.Request) {
+	if err := db.Reset(r.Context(), s.db); err != nil {
+		http.Error(w, "failed to reset database", http.StatusInternalServerError)
+		return
+	}
+	s.sessions.ClearAll()
+	http.Redirect(w, r, "/?reset=1", http.StatusFound)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +84,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSQLConsoleForm(w http.ResponseWriter, r *http.Request) {
 	data := SQLConsolePageData{
-		PageData: s.basePageData("SQL Console", "portal", "sql"),
+		PageData: s.pageData(w, r, "SQL Console", "portal", "sql"),
 		Query:    r.URL.Query().Get("query"),
 	}
 	s.render(w, http.StatusOK, "sql_console.html", data)
@@ -71,7 +94,7 @@ func (s *Server) handleSQLConsoleExec(w http.ResponseWriter, r *http.Request) {
 	query := r.FormValue("query")
 	res, err := vuln.ExecuteConsoleQuery(r.Context(), s.db, query)
 
-	base := s.basePageData("SQL Console", "portal", "sql")
+	base := s.pageData(w, r, "SQL Console", "portal", "sql")
 	base.Trace = res.Trace
 
 	data := SQLConsolePageData{

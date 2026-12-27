@@ -23,6 +23,12 @@
         <a href="/secure/login" class="nav-link{{if eq .ActiveNav "secure"}} active active-secure{{end}}">Secure App</a>
         <a href="/sql" class="nav-link{{if eq .ActiveNav "sql"}} active{{end}}">SQL Console</a>
         <span class="nav-link disabled" title="Available in Sprint 9">Exercises</span>
+        {{if .ResetCSRFToken}}
+        <form method="POST" action="/lab/reset" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{.ResetCSRFToken}}">
+          <button type="submit" class="btn-reset" data-confirm="Reset the database to the 6 baseline SEED Labs employee records and clear all active sessions?">Reset Lab DB</button>
+        </form>
+        {{end}}
       </nav>
     </div>
   </header>

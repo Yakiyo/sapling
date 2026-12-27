@@ -153,7 +153,7 @@ func TestTemplates_AutoEscapesUntrustedStrings(t *testing.T) {
 	data.Trace = model.NewQueryTrace(model.TraceModeVuln, payload, payload)
 
 	var buf bytes.Buffer
-	if err := srv.templates["home.html"].ExecuteTemplate(&buf, "layout", data); err != nil {
+	if err := srv.templates["home.html"].ExecuteTemplate(&buf, "layout", HomePageData{PageData: data, Notice: payload}); err != nil {
 		t.Fatalf("ExecuteTemplate failed: %v", err)
 	}
 	out := buf.String()

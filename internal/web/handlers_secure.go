@@ -69,8 +69,10 @@ func (s *Server) handleSecureLoginForm(w http.ResponseWriter, r *http.Request) {
 		notice = "You have been signed out of Secure Mode."
 	}
 
+	base := s.basePageData("Secure Login", "secure", "secure")
+	base.ResetCSRFToken = csrfToken
 	data := LoginPageData{
-		PageData:   s.basePageData("Secure Login", "secure", "secure"),
+		PageData:   base,
 		Heading:    "Sign in to Secure Employee App",
 		Subheading: "Authenticated with parameterized SQLite queries and salted bcrypt hashing.",
 		FormMethod: http.MethodPost,
@@ -89,6 +91,7 @@ func (s *Server) handleSecureLoginSubmit(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		csrfToken, _ := auth.EnsureCSRFToken(w, r)
 		base := s.basePageData("Secure Login", "secure", "secure")
+		base.ResetCSRFToken = csrfToken
 		base.Trace = trace
 
 		errMsg := secure.ErrInvalidCredentials.Error()
@@ -155,6 +158,7 @@ func (s *Server) handleSecureHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	base := s.basePageData("Secure Dashboard", "secure", "secure")
+	base.ResetCSRFToken = csrfToken
 	base.Trace = trace
 
 	data := DashboardPageData{
@@ -191,6 +195,7 @@ func (s *Server) handleSecureProfileEditForm(w http.ResponseWriter, r *http.Requ
 	}
 
 	base := s.basePageData("Edit Profile (Secure)", "secure", "secure")
+	base.ResetCSRFToken = csrfToken
 	base.Trace = trace
 
 	data := ProfileEditPageData{
@@ -271,6 +276,7 @@ func (s *Server) handleSecurePasswordChange(w http.ResponseWriter, r *http.Reque
 
 	csrfToken, _ := auth.EnsureCSRFToken(w, r)
 	base := s.basePageData("Edit Profile (Secure)", "secure", "secure")
+	base.ResetCSRFToken = csrfToken
 	base.Trace = trace
 
 	data := ProfileEditPageData{
@@ -303,6 +309,7 @@ func (s *Server) renderSecureProfileError(
 
 	csrfToken, _ := auth.EnsureCSRFToken(w, r)
 	base := s.basePageData("Edit Profile (Secure)", "secure", "secure")
+	base.ResetCSRFToken = csrfToken
 	base.Trace = trace
 
 	data := ProfileEditPageData{
