@@ -97,7 +97,7 @@ func Load(name string, args []string, getenv func(string) string, stderr io.Writ
 	fs.StringVar(&cfg.Host, "host", cfg.Host, "Host/interface to bind (loopback only unless --allow-non-localhost is set)")
 	fs.IntVar(&cfg.Port, "port", cfg.Port, "TCP port to listen on (0 selects an ephemeral port)")
 	fs.StringVar(&cfg.DBPath, "db", cfg.DBPath, "Path to SQLite database file")
-	fs.BoolVar(&cfg.SecureOnly, "secure-only", cfg.SecureOnly, "Disable all vulnerable /unsafe_*.php and /vuln/* endpoints")
+	fs.BoolVar(&cfg.SecureOnly, "secure-only", cfg.SecureOnly, "Disable all /unsafe_*.php, /vuln/*, and /sql endpoints")
 	fs.BoolVar(&cfg.AllowNonLocalhost, "allow-non-localhost", cfg.AllowNonLocalhost, "Allow binding to a non-loopback host (unsafe)")
 
 	if err := fs.Parse(args); err != nil {

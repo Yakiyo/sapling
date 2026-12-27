@@ -115,8 +115,6 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleHome)
 	mux.HandleFunc("GET /health", s.handleHealth)
-	mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
-	mux.Handle("POST /sql", auth.ProtectCSRF(http.HandlerFunc(s.handleSQLConsoleExec)))
 	mux.HandleFunc("GET /exercises/query-logic", s.handleQueryLogic)
 	mux.HandleFunc("POST /exercises/query-logic", s.handleQueryLogic)
 	mux.Handle("POST /lab/reset", auth.ProtectCSRF(http.HandlerFunc(s.handleLabReset)))
@@ -124,6 +122,10 @@ func (s *Server) Routes() http.Handler {
 	// Vulnerable SEED Labs drop-in routes + /vuln/* aliases (omitted in --secure-only mode).
 	// Intentionally NO CSRF middleware here so SEED curl/browser GET workflows work verbatim.
 	if s.cfg.VulnEnabled() {
+		// The console runs arbitrary SQL, so it is as unsafe as the vulnerable app.
+		mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
+		mux.Handle("POST /sql", auth.ProtectCSRF(http.HandlerFunc(s.handleSQLConsoleExec)))
+
 		requireVuln := func(h http.HandlerFunc) http.Handler {
 			return s.sessions.RequireSession(auth.ModeVuln, "/index.html", h)
 		}

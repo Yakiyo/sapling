@@ -160,12 +160,19 @@ func TestSecureOnly_OmitsAllVulnRoutes(t *testing.T) {
 		"/vuln/profile/edit",
 		"/unsafe_edit_backend.php",
 		"/logout.php",
+		"/sql",
 	} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("--secure-only MUST omit %s (got %d, want 404)", p, rec.Code)
 		}
+	}
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if strings.Contains(rec.Body.String(), `href="/sql"`) {
+		t.Error("--secure-only portal must not link to the disabled SQL console")
 	}
 }
 

@@ -223,7 +223,7 @@ sapling/
 
 - **Strict Package Boundary:** All intentionally vulnerable SQL string concatenation resides solely inside `internal/vuln`. Every file carries the header `// INTENTIONALLY VULNERABLE CODE — FOR LOCAL EDUCATIONAL USE ONLY.`
 - **Compatibility Layer Scope:** `mysqlcompat.RewriteComments` and `mysqlcompat.RejectStackedStatements` are invoked **only** by `internal/vuln` and the `/sql` console—never by `internal/secure`.
-- **Network Safety:** Defaults to `127.0.0.1:8080`; refuses non-loopback hosts unless `--allow-non-localhost` is explicitly passed; `--secure-only` disables all `/unsafe_*.php` and `/vuln/*` routes.
+- **Network Safety:** Defaults to `127.0.0.1:8080`; refuses non-loopback hosts unless `--allow-non-localhost` is explicitly passed; `--secure-only` disables all `/unsafe_*.php` and `/vuln/*` routes and the `/sql` console.
 
 ---
 

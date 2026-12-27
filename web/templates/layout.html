@@ -21,7 +21,9 @@
         <a href="/index.html" class="nav-link{{if eq .ActiveNav "vuln"}} active active-vuln{{end}}">SEED Lab</a>
         {{end}}
         <a href="/secure/login" class="nav-link{{if eq .ActiveNav "secure"}} active active-secure{{end}}">Secure App</a>
+        {{if .VulnEnabled}}
         <a href="/sql" class="nav-link{{if eq .ActiveNav "sql"}} active{{end}}">SQL Console</a>
+        {{end}}
         <a href="/exercises/query-logic" class="nav-link{{if eq .ActiveNav "logic"}} active{{end}}">Query Lab</a>
         <span class="nav-link disabled" title="Available in Sprint 9">Exercises</span>
         {{if .ResetCSRFToken}}

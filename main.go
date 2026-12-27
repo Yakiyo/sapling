@@ -317,7 +317,7 @@ Serve Flags:
   --host string            Host/interface to bind (default "127.0.0.1")
   --port int               TCP port to listen on; 0 picks an ephemeral port (default 8080)
   --db string              Path to SQLite database file (default "./data/sapling.db")
-  --secure-only            Disable vulnerable /unsafe_*.php and /vuln/* endpoints
+  --secure-only            Disable /unsafe_*.php, /vuln/*, and /sql endpoints
   --allow-non-localhost    Allow binding to non-loopback hosts (unsafe)
 
 Environment Variables:

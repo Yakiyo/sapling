@@ -76,12 +76,20 @@
     <article class="card">
       <div class="card-head">
         <h3>Built-in SQL Console</h3>
+        {{if .VulnEnabled}}
         <span class="badge badge-neutral">Live</span>
+        {{else}}
+        <span class="badge badge-muted">Disabled</span>
+        {{end}}
       </div>
       <p>Run Task 1 queries like <code>SELECT * FROM credential WHERE Name='Alice';</code>, <code>SHOW TABLES</code>, and <code>DESCRIBE credential</code> right inside Sapling.</p>
+      {{if .VulnEnabled}}
       <div class="card-actions">
         <a class="btn btn-portal btn-sm" href="/sql">Open SQL Console</a>
       </div>
+      {{else}}
+      <p class="card-note">Disabled because Sapling was launched with <code>--secure-only</code>.</p>
+      {{end}}
     </article>
 
     <article class="card">
