@@ -172,16 +172,16 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 
 	if scenario == "profile" {
 		sqlBefore = "UPDATE credential SET nickname='"
-		sqlAfter = "', email='alice@seed.test', address='100 Lab Way', PhoneNumber='555-0101' WHERE ID=2"
+		sqlAfter = "', email='alice@seed.test', address='100 Lab Way', PhoneNumber='555-0101' WHERE ID=1"
 		secureSQL = "UPDATE credential SET nickname = ?, Email = ?, Address = ?, PhoneNumber = ? WHERE ID = ?"
 		secParams = []model.QueryParam{
 			{Name: "nickname", Value: input},
 			{Name: "email", Value: "alice@seed.test"},
 			{Name: "address", Value: "100 Lab Way"},
 			{Name: "phone", Value: "555-0101"},
-			{Name: "id", Value: "2"},
+			{Name: "id", Value: "1"},
 		}
-		vulnExplain = "User input is concatenated directly into the SET clause. A single quote closes nickname, allowing extra column assignments (like Salary=1 or Password=SHA1(...)) and a new WHERE clause, while '#' comments out the original WHERE ID=2 restriction."
+		vulnExplain = "User input is concatenated directly into the SET clause. A single quote closes nickname, allowing extra column assignments (like Salary=1 or Password=SHA1(...)) and a new WHERE clause, while '#' comments out the original WHERE ID=1 restriction."
 		secExplain = "The UPDATE statement structure and WHERE ID = ? clause are fixed before your input arrives. Input is bound strictly as a literal string value for nickname — it can never alter Salary, Password, or another user's row."
 	} else {
 		sqlBefore = "SELECT id, name, eid, salary, birth, ssn, phonenumber, address, email, nickname FROM credential WHERE name = '"

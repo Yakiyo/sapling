@@ -14,7 +14,7 @@ func TestUpdateProfile_RejectsNonIntegerSalary(t *testing.T) {
 	ctx := context.Background()
 
 	set := func(expr string) error {
-		_, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		_, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName: "N', Salary=" + expr + " WHERE Name='Boby' #",
 		})
 		return err
@@ -32,7 +32,7 @@ func TestUpdateProfile_RejectsNonIntegerSalary(t *testing.T) {
 		}
 	}
 
-	list, _, err := ListVisibleEmployees(ctx, conn, model.Credential{ID: 1, Name: "Admin"})
+	list, _, err := ListVisibleEmployees(ctx, conn, model.Credential{ID: 6, Name: "Admin"})
 	if err != nil || len(list) != 6 {
 		t.Fatalf("admin view: %d records, err=%v", len(list), err)
 	}

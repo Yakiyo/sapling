@@ -116,7 +116,7 @@ erDiagram
     credential {
         INTEGER ID PK
         TEXT Name UK "COLLATE NOCASE (Admin, Alice, Boby...)"
-        TEXT EID UK "COLLATE NOCASE (EID5000...)"
+        TEXT EID UK "COLLATE NOCASE (10000...)"
         INTEGER Salary "Annual salary"
         TEXT birth "Birth date"
         TEXT ssn "Fictional SSN"
@@ -393,7 +393,7 @@ Full specifications, exact payloads, and pass/fail criteria are maintained in:
 
 | Risk / Limitation | Impact | Mitigation |
 |---|---|---|
-| **Exact Fixture Drift vs. Local Assignment PDF** | If the instructor's supplied PDF has slightly different initial salaries/SSNs than standard `sqllab_users.sql`, Task 1 outputs could differ slightly. | Verify exact fixture values against the supplied PDF before Sprint 2 seeding. |
+| **Exact Fixture Drift vs. Local Assignment PDF** | If the instructor's supplied PDF has slightly different initial salaries/SSNs than standard `sqllab_users.sql`, Task 1 outputs could differ slightly. | Fixtures follow the official `sqllab_users.sql`; compare them with the instructor's PDF if one is supplied. |
 | **SQL Lexer Edge Cases in `mysqlcompat.go`** | Naive string replacement of `#` or `;` could corrupt valid string literals (`'Apt #4'`). | Use a proper state-machine tokenizer respecting `'...'`, `''`, `"..."`, `--`, and `/* ... */`, backed by thorough unit tests in Sprint 2. |
 | **Windows SmartScreen / macOS Gatekeeper Warnings** | Unsigned release binaries may show OS warnings when downloaded. | Document how to run locally (or add optional code-signing in future releases) in `README.md`. |
 | **Accidental Public Exposure** | Exposing `/unsafe_*.php` on a public network is dangerous. | Hard-fail on non-loopback binds unless `--allow-non-localhost` is passed; provide `--secure-only`. |

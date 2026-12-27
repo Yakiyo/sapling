@@ -36,9 +36,9 @@ To preserve verbatim compatibility with Task 1 (`SELECT * FROM credential WHERE 
 |---|---|---|
 | `ID` | `INTEGER PRIMARY KEY AUTOINCREMENT` | Unique numeric row ID (used in `WHERE ID=$id`) |
 | `Name` | `TEXT UNIQUE NOT NULL COLLATE NOCASE` | Employee username / login name (`Admin`, `Alice`, `Boby`, etc.); `COLLATE NOCASE` matches MySQL default case-insensitive comparison |
-| `EID` | `TEXT UNIQUE NOT NULL COLLATE NOCASE` | Employee ID (`EID5000`, `EID5001`, etc.) |
+| `EID` | `TEXT UNIQUE NOT NULL COLLATE NOCASE` | Employee ID (`10000`, `20000`, etc.) |
 | `Salary` | `INTEGER NOT NULL CHECK (typeof(Salary) = 'integer')` | Annual salary (target of Tasks 3.1 & 3.2); the check rejects text such as `'abc'`, matching MySQL 8.0 strict mode |
-| `birth` | `TEXT NOT NULL` | Birth date (`M/DD/YYYY` or `YYYY-MM-DD`) |
+| `birth` | `TEXT NOT NULL` | Birth date (`M/D`, as in the SEED file) |
 | `ssn` | `TEXT NOT NULL` | Fictional Social Security Number |
 | `PhoneNumber` | `TEXT NOT NULL` | Fictional phone number |
 | `Address` | `TEXT NOT NULL` | Fictional street address |
@@ -48,20 +48,20 @@ To preserve verbatim compatibility with Task 1 (`SELECT * FROM credential WHERE 
 | `PasswordBcrypt` | `TEXT NOT NULL` | **Salted `bcrypt` hash** (used exclusively by Secure Mode; hidden from vulnerable `SELECT *` projections or excluded from Task 1 display view) |
 
 > [!NOTE]
-> **Fixture Verification Note:** Before Sprint 2 implementation, verify exact numeric salaries, birth dates, and SSNs against the local copy of the supplied SEED assignment PDF if any instructor-specific values differ from the standard `sqllab_users.sql` seed.
+> **Fixture Source:** Values are copied from the official `Labsetup/image_mysql/sqllab_users.sql`. The table printed in the SEED handout differs for some rows (for example, Boby's salary is 50000 there); the SQL file wins because it is what students see in the real lab.
 
 ### Baseline Employee Fixtures (`sqllab_users` Equivalent)
 
 | ID | Name | EID | Initial Plaintext Password | `Password` (SHA-1 Hex) | Initial Salary | Role / Notes |
 |---:|---|---|---|---|---:|---|
-| 1 | `Admin` | `EID5000` | `seedadmin` | `sha1("seedadmin")` | `100000` | Administrator — login displays **all** employee records |
-| 2 | `Alice` | `EID5001` | `seedalice` | `sha1("seedalice")` | `20000` | Primary low-privilege employee (Tasks 1, 3.1, 3.2, 3.3) |
-| 3 | `Boby` | `EID5002` | `seedboby` | `sha1("seedboby")` | `30000` | Target employee (Alice's manager; Tasks 3.2 & 3.3) |
-| 4 | `Ryan` | `EID5003` | `seedryan` | `sha1("seedryan")` | `50000` | Standard employee |
-| 5 | `Samy` | `EID5004` | `seedsamy` | `sha1("seedsamy")` | `40000` | Standard employee |
-| 6 | `Ted` | `EID5005` | `seedted` | `sha1("seedted")` | `35000` | Standard employee |
+| 1 | `Alice` | `10000` | `seedalice` | `sha1("seedalice")` | `20000` | Primary low-privilege employee (Tasks 1, 3.1, 3.2, 3.3) |
+| 2 | `Boby` | `20000` | `seedboby` | `sha1("seedboby")` | `30000` | Target employee (Alice's manager; Tasks 3.2 & 3.3) |
+| 3 | `Ryan` | `30000` | `seedryan` | `sha1("seedryan")` | `50000` | Standard employee |
+| 4 | `Samy` | `40000` | `seedsamy` | `sha1("seedsamy")` | `90000` | Standard employee |
+| 5 | `Ted` | `50000` | `seedted` | `sha1("seedted")` | `110000` | Standard employee |
+| 6 | `Admin` | `99999` | `seedadmin` | `sha1("seedadmin")` | `400000` | Administrator; login displays **all** employee records |
 
-All records use strictly fictional SSNs, phone numbers, addresses, and `@seed.test` emails.
+All records use SEED's fictional birth dates and SSNs. As in the original file, `PhoneNumber`, `Address`, `Email`, and `nickname` start blank.
 
 ---
 

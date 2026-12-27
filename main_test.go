@@ -141,7 +141,7 @@ func TestRun_SQLCommand_AT1(t *testing.T) {
 		t.Fatalf("sapling sql failed with code %d: %s", code, stderr.String())
 	}
 	out := stdout.String()
-	for _, want := range []string{"Alice", "EID5001", "20000", "(1 row(s))"} {
+	for _, want := range []string{"Alice", "10211002", "20000", "(1 row(s))"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("sapling sql output missing %q: %s", want, out)
 		}

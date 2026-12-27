@@ -37,7 +37,7 @@ func TestSQLConsole_AT1(t *testing.T) {
 		t.Fatalf("POST /sql returned %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"Alice", "EID5001", "20000", "900-00-0002", "alice@seed.test", "1 row(s) returned"} {
+	for _, want := range []string{"Alice", "10000", "20000", "9/20", "10211002", "1 row(s) returned"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Task 1 /sql output missing %q", want)
 		}
@@ -86,7 +86,7 @@ func TestVulnLogin_AT21_AT22_AT23(t *testing.T) {
 				t.Fatalf("expected %s cookie issued", auth.VulnCookieName)
 			}
 			body := rec.Body.String()
-			for _, name := range []string{"Admin", "Alice", "Boby", "Ryan", "Samy", "Ted", "900-00-0001", "900-00-0003"} {
+			for _, name := range []string{"Admin", "Alice", "Boby", "Ryan", "Samy", "Ted", "43254314", "10213352"} {
 				if !strings.Contains(body, name) {
 					t.Errorf("expected all employee records in response, missing %q", name)
 				}
@@ -135,7 +135,7 @@ func TestVulnLogin_AT21_AT22_AT23(t *testing.T) {
 		t.Fatal("expected vuln cookie for Alice login")
 	}
 	// Alice sees only Alice, not Boby.
-	if strings.Contains(loginRec.Body.String(), "900-00-0003") {
+	if strings.Contains(loginRec.Body.String(), "10213352") {
 		t.Fatal("Alice dashboard leaked Boby's SSN")
 	}
 	logoutReq := httptest.NewRequest(http.MethodGet, "/logoff.php", nil)

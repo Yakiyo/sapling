@@ -91,13 +91,13 @@ func TestSeed_IdempotentAndCanonicalFixtures(t *testing.T) {
 		}
 	}
 
-	// Lowercase lookup matches 'Admin' and 'eid5001' matches 'EID5001'.
+	// Lowercase lookup matches 'Admin'; EID lookup works on the SEED numbers.
 	var adminID, aliceID int
-	if err := conn.QueryRowContext(ctx, "SELECT ID FROM credential WHERE Name = 'admin'").Scan(&adminID); err != nil || adminID != 1 {
+	if err := conn.QueryRowContext(ctx, "SELECT ID FROM credential WHERE Name = 'admin'").Scan(&adminID); err != nil || adminID != 6 {
 		t.Fatalf("COLLATE NOCASE on Name failed: id=%d err=%v", adminID, err)
 	}
-	if err := conn.QueryRowContext(ctx, "SELECT ID FROM credential WHERE EID = 'eid5001'").Scan(&aliceID); err != nil || aliceID != 2 {
-		t.Fatalf("COLLATE NOCASE on EID failed: id=%d err=%v", aliceID, err)
+	if err := conn.QueryRowContext(ctx, "SELECT ID FROM credential WHERE EID = '10000'").Scan(&aliceID); err != nil || aliceID != 1 {
+		t.Fatalf("EID lookup failed: id=%d err=%v", aliceID, err)
 	}
 
 	// Mutate Alice's salary and re-run Seed() -> must NOT overwrite or insert duplicates.
@@ -117,6 +117,47 @@ func TestSeed_IdempotentAndCanonicalFixtures(t *testing.T) {
 	}
 	if aliceSalary != 99999 {
 		t.Fatalf("expected idempotent Seed to preserve mutated salary 99999, got %d", aliceSalary)
+	}
+}
+
+// The SHA-1 values are copied from the official sqllab_users.sql.
+func TestCanonicalFixtures_MatchOfficialPasswordHashes(t *testing.T) {
+	want := map[string]string{
+		"Alice": "fdbe918bdae83000aa54747fc95fe0470fff4976",
+		"Boby":  "b78ed97677c161c1c82c142906674ad15242b2d4",
+		"Ryan":  "a3c50276cb120637cca669eb38fb9928b017e9ef",
+		"Samy":  "995b8b8c183f349b3cab0ae7fccd39133508d2af",
+		"Ted":   "99343bff28a7bb51cb6f22cb20a618701a2c2f58",
+		"Admin": "a5bdf35a1df4ea895905f6f6618e83951a6effc0",
+	}
+	for _, f := range CanonicalFixtures() {
+		if got := SHA1Hex(f.PlainPass); got != want[f.Name] {
+			t.Errorf("%s: SHA1 %s, want %s", f.Name, got, want[f.Name])
+		}
+	}
+}
+
+func TestFixturesOutdated(t *testing.T) {
+	ctx := context.Background()
+	conn, err := Open(filepath.Join(t.TempDir(), "sapling.db"))
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := Seed(ctx, conn); err != nil {
+		t.Fatalf("Seed failed: %v", err)
+	}
+	if FixturesOutdated(ctx, conn) {
+		t.Error("a fresh database must be current")
+	}
+	if _, err := conn.ExecContext(ctx, "UPDATE lab_meta SET value = 'seed-labs-20.04-v1' WHERE key = 'seed_version'"); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if !FixturesOutdated(ctx, conn) {
+		t.Error("a v1 database must be reported as outdated")
+	}
+	if err := Reset(ctx, conn); err != nil || FixturesOutdated(ctx, conn) {
+		t.Errorf("Reset must make it current, err=%v", err)
 	}
 }
 

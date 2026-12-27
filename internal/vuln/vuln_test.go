@@ -39,7 +39,7 @@ func TestExecuteConsoleQuery_AT1_AndMySQLCompat(t *testing.T) {
 	for i, col := range res.Columns {
 		row[col] = res.Rows[0][i]
 	}
-	if row["ID"] != "2" || row["Name"] != "Alice" || row["EID"] != "EID5001" || row["Salary"] != "20000" {
+	if row["ID"] != "1" || row["Name"] != "Alice" || row["EID"] != "10000" || row["Salary"] != "20000" {
 		t.Fatalf("unexpected Alice record: %+v", row)
 	}
 	if row["Password"] != db.SHA1Hex("seedalice") {
@@ -159,7 +159,7 @@ func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
 
 	t.Run("AT-3.1 modify Alice own salary", func(t *testing.T) {
 		conn := openSeededDB(t)
-		trace, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		trace, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName:    `AliceNew', Salary=100000 WHERE Name='Alice' #`,
 			Email:       "alice@seed.test",
 			Address:     "100 Lab Way",
@@ -179,7 +179,7 @@ func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
 
 	t.Run("AT-3.2 modify Boby salary to 1 as Alice", func(t *testing.T) {
 		conn := openSeededDB(t)
-		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		if _, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName:    `BobyPoor', Salary=1 WHERE Name='Boby' #`,
 			Email:       "alice@seed.test",
 			Address:     "100 Lab Way",
@@ -197,7 +197,7 @@ func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
 
 	t.Run("AT-3.3 Variant A Boby password via SHA1()", func(t *testing.T) {
 		conn := openSeededDB(t)
-		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		if _, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName:    `Hacked', Password=SHA1('newboby123') WHERE Name='Boby' #`,
 			Email:       "alice@seed.test",
 			Address:     "100 Lab Way",
@@ -216,7 +216,7 @@ func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
 	t.Run("AT-3.3 Variant B Boby password via precomputed hex hash", func(t *testing.T) {
 		conn := openSeededDB(t)
 		hexHash := db.SHA1Hex("newboby123")
-		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		if _, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName:    "Hacked', Password='" + hexHash + "' WHERE Name='Boby' #",
 			Email:       "alice@seed.test",
 			Address:     "100 Lab Way",
@@ -234,7 +234,7 @@ func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
 
 	t.Run("Normal profile update with Password field hashes with SHA1", func(t *testing.T) {
 		conn := openSeededDB(t)
-		if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		if _, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName:    "AliceV2",
 			Email:       "alice2@seed.test",
 			Address:     "Apt #4",
@@ -255,7 +255,7 @@ func TestUpdateProfile_AT31_AT32_AT33_AndStackedBlock(t *testing.T) {
 
 	t.Run("Task 2.3 stacked query blocked on UPDATE", func(t *testing.T) {
 		conn := openSeededDB(t)
-		trace, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{
+		trace, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{
 			NickName: `x'; DELETE FROM credential WHERE Name='Boby'; #`,
 		})
 		if !errors.Is(err, db.ErrStackedQuery) || !trace.Blocked {

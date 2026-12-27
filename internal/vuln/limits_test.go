@@ -27,7 +27,7 @@ func TestQueryLimits(t *testing.T) {
 	if _, _, _, err := Authenticate(ctx, conn, "' OR "+sub+" #", ""); !errors.Is(err, ErrQueryTimeout) {
 		t.Errorf("login: got %v, want ErrQueryTimeout", err)
 	}
-	if _, err := UpdateProfile(ctx, conn, 2, ProfileEditInput{NickName: "N', Salary=" + sub + " #"}); !errors.Is(err, ErrQueryTimeout) {
+	if _, err := UpdateProfile(ctx, conn, 1, ProfileEditInput{NickName: "N', Salary=" + sub + " #"}); !errors.Is(err, ErrQueryTimeout) {
 		t.Errorf("profile edit: got %v, want ErrQueryTimeout", err)
 	}
 

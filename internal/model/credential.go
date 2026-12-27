@@ -63,13 +63,11 @@ func (p ProfileUpdate) Sanitize() ProfileUpdate {
 }
 
 // Validate checks allowlisted profile fields for length bounds, valid email
-// syntax, safe phone characters, and absence of control characters.
+// syntax, safe phone characters, and absence of control characters. Every field
+// may be blank, as in the SEED fixtures.
 func (p ProfileUpdate) Validate() error {
 	s := p.Sanitize()
 
-	if s.Nickname == "" {
-		return errors.New("nickname must not be empty")
-	}
 	if len([]rune(s.Nickname)) > MaxNicknameLen {
 		return errors.New("nickname must be 64 characters or fewer")
 	}
@@ -77,18 +75,17 @@ func (p ProfileUpdate) Validate() error {
 		return errors.New("nickname contains invalid control characters")
 	}
 
-	if s.Email == "" {
-		return errors.New("email must not be empty")
-	}
 	if len(s.Email) > MaxEmailLen {
 		return errors.New("email must be 120 characters or fewer")
 	}
 	if hasControlChar(s.Email) {
 		return errors.New("email contains invalid control characters")
 	}
-	addr, err := mail.ParseAddress(s.Email)
-	if err != nil || addr.Address != s.Email {
-		return errors.New("email address is not valid")
+	if s.Email != "" {
+		addr, err := mail.ParseAddress(s.Email)
+		if err != nil || addr.Address != s.Email {
+			return errors.New("email address is not valid")
+		}
 	}
 
 	if len([]rune(s.Address)) > MaxAddressLen {

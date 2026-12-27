@@ -104,6 +104,9 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 	if seeded {
 		fmt.Fprintf(stdout, "Initialized and seeded baseline SEED fixtures into %s\n", cfg.DBPath)
 	}
+	if db.FixturesOutdated(ctx, conn) {
+		fmt.Fprintln(stdout, "NOTE: this database holds older employee records. Run \"sapling reset\" to load the current SEED data.")
+	}
 
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {

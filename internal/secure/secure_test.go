@@ -108,7 +108,7 @@ func TestListVisibleEmployees_RBAC(t *testing.T) {
 	conn := openSeededDB(t)
 	ctx := context.Background()
 
-	adminList, _, err := ListVisibleEmployees(ctx, conn, 1)
+	adminList, _, err := ListVisibleEmployees(ctx, conn, 6)
 	if err != nil {
 		t.Fatalf("Admin ListVisibleEmployees failed: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestListVisibleEmployees_RBAC(t *testing.T) {
 		t.Fatalf("expected Admin to see all 6 employees, got %d", len(adminList))
 	}
 
-	aliceList, _, err := ListVisibleEmployees(ctx, conn, 2)
+	aliceList, _, err := ListVisibleEmployees(ctx, conn, 1)
 	if err != nil {
 		t.Fatalf("Alice ListVisibleEmployees failed: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestListVisibleEmployees_AdminLookalikeGetsOwnRowOnly(t *testing.T) {
 	ctx := context.Background()
 
 	// What an injected UPDATE in Vulnerable Mode could do to the shared table.
-	if _, err := conn.ExecContext(ctx, "UPDATE credential SET Name = 'Admin ' WHERE ID = 2"); err != nil {
+	if _, err := conn.ExecContext(ctx, "UPDATE credential SET Name = 'Admin ' WHERE ID = 1"); err != nil {
 		t.Fatalf("rename failed: %v", err)
 	}
 	cred, _, err := Authenticate(ctx, conn, "Admin ", "seedalice")
@@ -141,7 +141,7 @@ func TestListVisibleEmployees_AdminLookalikeGetsOwnRowOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListVisibleEmployees failed: %v", err)
 	}
-	if len(list) != 1 || list[0].ID != 2 {
+	if len(list) != 1 || list[0].ID != 1 {
 		t.Fatalf("lookalike 'Admin ' saw %d records, want only its own", len(list))
 	}
 }
@@ -168,7 +168,7 @@ func TestUpdateProfile_SQLiNeutralized_SR31_SR32_SR33(t *testing.T) {
 				Address:     "100 Lab Way",
 				PhoneNumber: "555-0101",
 			}
-			trace, err := UpdateProfile(ctx, conn, 2, update)
+			trace, err := UpdateProfile(ctx, conn, 1, update)
 			if len([]rune(tc.nickname)) > model.MaxNicknameLen {
 				// Payloads exceeding length bounds are cleanly rejected by validation
 				// (defense-in-depth, per SR-3.1/3.2/3.3 spec).
@@ -220,7 +220,7 @@ func TestUpdateProfile_SQLiNeutralized_SR31_SR32_SR33(t *testing.T) {
 	}
 
 	// Invalid profile input is rejected cleanly.
-	_, err := UpdateProfile(ctx, conn, 2, model.ProfileUpdate{
+	_, err := UpdateProfile(ctx, conn, 1, model.ProfileUpdate{
 		Nickname: "Alice",
 		Email:    "not-an-email",
 	})
@@ -234,17 +234,17 @@ func TestChangePassword(t *testing.T) {
 	ctx := context.Background()
 
 	// Wrong current password rejected.
-	if _, err := ChangePassword(ctx, conn, 2, "wrongpass", "BrandNewPass123"); !errors.Is(err, ErrInvalidCurrentPassword) {
+	if _, err := ChangePassword(ctx, conn, 1, "wrongpass", "BrandNewPass123"); !errors.Is(err, ErrInvalidCurrentPassword) {
 		t.Fatalf("expected ErrInvalidCurrentPassword, got %v", err)
 	}
 
 	// Too-short new password rejected.
-	if _, err := ChangePassword(ctx, conn, 2, "seedalice", "short"); err == nil {
+	if _, err := ChangePassword(ctx, conn, 1, "seedalice", "short"); err == nil {
 		t.Fatal("expected validation error for short password")
 	}
 
 	// Valid password change updates bcrypt hash.
-	trace, err := ChangePassword(ctx, conn, 2, "seedalice", "BrandNewPass123")
+	trace, err := ChangePassword(ctx, conn, 1, "seedalice", "BrandNewPass123")
 	if err != nil {
 		t.Fatalf("ChangePassword failed: %v", err)
 	}

@@ -58,14 +58,16 @@ func TestProfileUpdate_Validate(t *testing.T) {
 		t.Fatalf("expected trimmed nickname Alice, got %q", s.Nickname)
 	}
 
+	if err := (ProfileUpdate{}).Validate(); err != nil {
+		t.Fatalf("a blank profile is the SEED baseline and must be valid: %v", err)
+	}
+
 	invalidCases := []struct {
 		name   string
 		mutate func(*ProfileUpdate)
 	}{
-		{"empty nickname", func(p *ProfileUpdate) { p.Nickname = "   " }},
 		{"nickname too long", func(p *ProfileUpdate) { p.Nickname = strings.Repeat("a", MaxNicknameLen+1) }},
 		{"nickname control char", func(p *ProfileUpdate) { p.Nickname = "Alice\x00" }},
-		{"empty email", func(p *ProfileUpdate) { p.Email = "" }},
 		{"invalid email", func(p *ProfileUpdate) { p.Email = "not-an-email" }},
 		{"display name email rejected", func(p *ProfileUpdate) { p.Email = "Alice <alice@seed.test>" }},
 		{"email too long", func(p *ProfileUpdate) { p.Email = strings.Repeat("a", MaxEmailLen) + "@seed.test" }},

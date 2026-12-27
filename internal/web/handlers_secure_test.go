@@ -96,10 +96,10 @@ func TestSecureApp_AdminAndEmployeeRBACAndLogout(t *testing.T) {
 	aliceRec := httptest.NewRecorder()
 	handler.ServeHTTP(aliceRec, aliceReq)
 	aliceBody := aliceRec.Body.String()
-	if !strings.Contains(aliceBody, "Alice") || !strings.Contains(aliceBody, "EID5001") {
+	if !strings.Contains(aliceBody, "Alice") || !strings.Contains(aliceBody, "10211002") {
 		t.Errorf("Alice dashboard missing Alice's record")
 	}
-	if strings.Contains(aliceBody, "900-00-0003") || strings.Contains(aliceBody, "EID5002") {
+	if strings.Contains(aliceBody, "10213352") {
 		t.Errorf("Alice dashboard leaked Boby's record")
 	}
 
@@ -123,7 +123,7 @@ func TestSecureApp_CrossModeAndCSRFEnforcement(t *testing.T) {
 
 	// Create a Vulnerable Mode Admin session cookie.
 	vulnRec := httptest.NewRecorder()
-	if _, err := srv.sessions.Create(vulnRec, auth.ModeVuln, 1, "Admin"); err != nil {
+	if _, err := srv.sessions.Create(vulnRec, auth.ModeVuln, 6, "Admin"); err != nil {
 		t.Fatalf("create vuln session failed: %v", err)
 	}
 	vulnCookie := findRespCookie(vulnRec, auth.VulnCookieName)
@@ -181,7 +181,7 @@ func TestSecureApp_SR21_SR22_SR23_LoginDefenses(t *testing.T) {
 			if !strings.Contains(body, "Invalid username or password.") {
 				t.Errorf("expected generic error message, body missing it")
 			}
-			if strings.Contains(body, "900-00-0001") || strings.Contains(body, "EID5000") {
+			if strings.Contains(body, "43254314") {
 				t.Errorf("failed login leaked employee data")
 			}
 		})
@@ -194,7 +194,7 @@ func TestSecureApp_SR21_SR22_SR23_LoginDefenses(t *testing.T) {
 	if findRespCookie(getRec, auth.SecureCookieName) != nil {
 		t.Fatal("GET /secure/login must never issue a session cookie")
 	}
-	if strings.Contains(getRec.Body.String(), "900-00-0001") {
+	if strings.Contains(getRec.Body.String(), "43254314") {
 		t.Fatal("GET /secure/login leaked Admin data")
 	}
 }

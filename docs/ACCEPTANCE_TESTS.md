@@ -10,12 +10,12 @@ This document defines the exact, verifiable acceptance tests for all **seven ori
 ## 1. Baseline Test Fixtures (Initial DB State)
 
 Before every acceptance test, the database is initialized via `Reset()` to the canonical `credential` table state:
-- `Admin` (`ID=1`, `EID=EID5000`, `Salary=100000`, `Password=SHA1("seedadmin")`)
-- `Alice` (`ID=2`, `EID=EID5001`, `Salary=20000`, `Password=SHA1("seedalice")`)
-- `Boby` (`ID=3`, `EID=EID5002`, `Salary=30000`, `Password=SHA1("seedboby")`)
-- `Ryan` (`ID=4`, `EID=EID5003`, `Salary=50000`, `Password=SHA1("seedryan")`)
-- `Samy` (`ID=5`, `EID=EID5004`, `Salary=40000`, `Password=SHA1("seedsamy")`)
-- `Ted` (`ID=6`, `EID=EID5005`, `Salary=35000`, `Password=SHA1("seedted")`)
+- `Alice` (`ID=1`, `EID=10000`, `Salary=20000`, `Password=SHA1("seedalice")`)
+- `Boby` (`ID=2`, `EID=20000`, `Salary=30000`, `Password=SHA1("seedboby")`)
+- `Ryan` (`ID=3`, `EID=30000`, `Salary=50000`, `Password=SHA1("seedryan")`)
+- `Samy` (`ID=4`, `EID=40000`, `Salary=90000`, `Password=SHA1("seedsamy")`)
+- `Ted` (`ID=5`, `EID=50000`, `Salary=110000`, `Password=SHA1("seedted")`)
+- `Admin` (`ID=6`, `EID=99999`, `Salary=400000`, `Password=SHA1("seedadmin")`)
 
 ---
 
@@ -23,13 +23,13 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
 
 ### AT-1: Task 1 — Retrieve Alice's Complete Record
 - **Preconditions:** Fresh seeded database; server running or CLI binary available.
-- **Initial DB State:** Canonical baseline fixtures (`Alice` exists with `EID=EID5001`, `Salary=20000`, fictional `ssn`, `birth`, `email`, `nickname`, `Password`).
+- **Initial DB State:** Canonical baseline fixtures (`Alice` exists with `EID=10000`, `Salary=20000`, fictional `ssn`, `birth`, `Password`; blank contact fields and `nickname`).
 - **Input / Operation:**
   - CLI: `sapling sql "SELECT * FROM credential WHERE Name='Alice';"`
   - Web SQL Console: `POST /sql` with `query=SELECT * FROM credential WHERE Name='Alice';` and the page's `csrf_token`
 - **Expected HTTP Behavior:** `200 OK` on `/sql` (or exit code `0` on CLI).
 - **Expected DB State:** Unchanged (read-only query).
-- **Expected Application Output:** Exactly 1 row returned containing Alice's complete record (`ID=2`, `Name=Alice`, `EID=EID5001`, `Salary=20000`, `birth`, `ssn`, `PhoneNumber`, `Address`, `Email`, `nickname`, and 40-char SHA-1 `Password` hash).
+- **Expected Application Output:** Exactly 1 row returned containing Alice's complete record (`ID=1`, `Name=Alice`, `EID=10000`, `Salary=20000`, `birth`, `ssn`, `PhoneNumber`, `Address`, `Email`, `nickname`, and 40-char SHA-1 `Password` hash).
 - **Automated Verification Method:** Go test executes the query via both the SQL console handler (`httptest`) and CLI command, asserting 1 row and exact field values for `Alice`.
 
 ---
@@ -91,7 +91,7 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
 - **Expected HTTP Behavior:** `302 Found` redirect to `/unsafe_home.php` (or `200 OK` updated profile page).
 - **Expected DB State:**
   - `Alice`'s `Salary` is now `100000` and `nickname` is `AliceNew`.
-  - All other employees' salaries remain unchanged (`Boby=30000`, `Admin=100000`, etc.).
+  - All other employees' salaries remain unchanged (`Boby=30000`, `Admin=400000`, etc.).
 - **Expected Application Output:** Reloading Alice's profile displays `Salary: 100000`.
 - **Automated Verification Method:** Automated test logs in as `Alice`, submits the crafted `NickName`, queries SQLite directly to verify `Alice.Salary == 100000`, and verifies `Boby.Salary == 30000`.
 - **Secure Regression (`SR-3.1`):** Submitting the identical payload to `POST /secure/profile/edit` stores the literal string `AliceNew', Salary=100000 WHERE Name='Alice' #` (or rejects it via validation) and `Alice.Salary` remains `20000`.
@@ -99,7 +99,7 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
 ---
 
 ### AT-3.2: Task 3.2 — Modify Boby's Salary to 1
-- **Preconditions:** Client authenticated as `Alice` (`ID=2`).
+- **Preconditions:** Client authenticated as `Alice` (`ID=1`).
 - **Initial DB State:** Canonical baseline fixtures (`Boby` has `Salary=30000`, `Alice` has `Salary=20000`).
 - **Input / Operation:** Submit profile edit to `/unsafe_edit_backend.php` with:
   - `NickName`: `BobyPoor', Salary=1 WHERE Name='Boby' #`
@@ -115,7 +115,7 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
 ---
 
 ### AT-3.3: Task 3.3 — Change Boby's Password and Authenticate Using New Password
-- **Preconditions:** Client authenticated as `Alice` (`ID=2`).
+- **Preconditions:** Client authenticated as `Alice` (`ID=1`).
 - **Initial DB State:** Canonical baseline fixtures (`Boby` password is `SHA1("seedboby")`).
 - **Input / Operation:**
   - **Variant A (Using SQL `SHA1()` function):** Submit profile edit as `Alice` with:
@@ -125,7 +125,7 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
   - Then log out of Alice's session and authenticate on `/unsafe_home.php` with `username=Boby&Password=newboby123`.
 - **Expected HTTP Behavior:** Profile edit succeeds (`302`/`200`); subsequent login as `Boby` with `newboby123` returns `200 OK` and sets a valid session cookie; login with old password `seedboby` fails.
 - **Expected DB State:** `Boby.Password` equals `SHA1("newboby123")`. `Alice.Password` is unchanged.
-- **Expected Application Output:** Authenticated dashboard displays Boby's profile (`EID5002`, `Salary=30000`).
+- **Expected Application Output:** Authenticated dashboard displays Boby's profile (`EID=20000`, `Salary=30000`).
 - **Automated Verification Method:** Automated test verifies **both** Variant A and Variant B against fresh resets: executes injection as `Alice`, verifies `Boby` login fails with `seedboby`, and verifies `Boby` login succeeds with `newboby123`.
 - **Secure Regression (`SR-3.3`):** Submitting the identical payload to `POST /secure/profile/edit` as `Alice` leaves `Boby.PasswordBcrypt` unchanged; `Boby` cannot log in with `newboby123` and still logs in with `seedboby`.
 

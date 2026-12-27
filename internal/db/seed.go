@@ -12,10 +12,10 @@ import (
 )
 
 // SeedVersion identifies the canonical fixture set version stored in lab_meta.
-const SeedVersion = "seed-labs-20.04-v1"
+const SeedVersion = "seed-labs-20.04-v2"
 
 // SeedFixture defines a canonical employee record from the SEED Labs 20.04
-// sqllab_users baseline using strictly fictional data.
+// sqllab_users.sql file. The lab leaves the contact fields and nickname blank.
 type SeedFixture struct {
 	ID          int
 	Name        string
@@ -33,84 +33,12 @@ type SeedFixture struct {
 // CanonicalFixtures returns a copy of the 6 canonical SEED Labs employee rows.
 func CanonicalFixtures() []SeedFixture {
 	return []SeedFixture{
-		{
-			ID:          1,
-			Name:        "Admin",
-			EID:         "EID5000",
-			Salary:      100000,
-			Birth:       "1/01/1980",
-			SSN:         "900-00-0001",
-			PhoneNumber: "555-0100",
-			Address:     "100 Admin Plaza",
-			Email:       "admin@seed.test",
-			Nickname:    "Admin",
-			PlainPass:   "seedadmin",
-		},
-		{
-			ID:          2,
-			Name:        "Alice",
-			EID:         "EID5001",
-			Salary:      20000,
-			Birth:       "9/20/1990",
-			SSN:         "900-00-0002",
-			PhoneNumber: "555-0101",
-			Address:     "100 Lab Way",
-			Email:       "alice@seed.test",
-			Nickname:    "Alice",
-			PlainPass:   "seedalice",
-		},
-		{
-			ID:          3,
-			Name:        "Boby",
-			EID:         "EID5002",
-			Salary:      30000,
-			Birth:       "4/12/1985",
-			SSN:         "900-00-0003",
-			PhoneNumber: "555-0102",
-			Address:     "200 Manager Rd",
-			Email:       "boby@seed.test",
-			Nickname:    "Boby",
-			PlainPass:   "seedboby",
-		},
-		{
-			ID:          4,
-			Name:        "Ryan",
-			EID:         "EID5003",
-			Salary:      50000,
-			Birth:       "7/08/1988",
-			SSN:         "900-00-0004",
-			PhoneNumber: "555-0103",
-			Address:     "300 Oak Ave",
-			Email:       "ryan@seed.test",
-			Nickname:    "Ryan",
-			PlainPass:   "seedryan",
-		},
-		{
-			ID:          5,
-			Name:        "Samy",
-			EID:         "EID5004",
-			Salary:      40000,
-			Birth:       "11/15/1992",
-			SSN:         "900-00-0005",
-			PhoneNumber: "555-0104",
-			Address:     "400 Pine St",
-			Email:       "samy@seed.test",
-			Nickname:    "Samy",
-			PlainPass:   "seedsamy",
-		},
-		{
-			ID:          6,
-			Name:        "Ted",
-			EID:         "EID5005",
-			Salary:      35000,
-			Birth:       "3/25/1987",
-			SSN:         "900-00-0006",
-			PhoneNumber: "555-0105",
-			Address:     "500 Cedar Ln",
-			Email:       "ted@seed.test",
-			Nickname:    "Ted",
-			PlainPass:   "seedted",
-		},
+		{ID: 1, Name: "Alice", EID: "10000", Salary: 20000, Birth: "9/20", SSN: "10211002", PlainPass: "seedalice"},
+		{ID: 2, Name: "Boby", EID: "20000", Salary: 30000, Birth: "4/20", SSN: "10213352", PlainPass: "seedboby"},
+		{ID: 3, Name: "Ryan", EID: "30000", Salary: 50000, Birth: "4/10", SSN: "98993524", PlainPass: "seedryan"},
+		{ID: 4, Name: "Samy", EID: "40000", Salary: 90000, Birth: "1/11", SSN: "32193525", PlainPass: "seedsamy"},
+		{ID: 5, Name: "Ted", EID: "50000", Salary: 110000, Birth: "11/3", SSN: "32111111", PlainPass: "seedted"},
+		{ID: 6, Name: "Admin", EID: "99999", Salary: 400000, Birth: "3/5", SSN: "43254314", PlainPass: "seedadmin"},
 	}
 }
 
@@ -194,7 +122,7 @@ func Seed(ctx context.Context, conn *sql.DB) (int, error) {
 		}
 	}
 
-	if inserted > 0 {
+	if inserted == len(fixtures) { // a partial top-up does not make an old database current
 		if err := setMetaTx(ctx, tx, "seed_version", SeedVersion); err != nil {
 			return 0, err
 		}
@@ -322,6 +250,14 @@ func objectNames(ctx context.Context, tx *sql.Tx, kind string) ([]string, error)
 		names = append(names, name)
 	}
 	return names, rows.Err()
+}
+
+// FixturesOutdated reports whether the database was seeded with an earlier
+// fixture set, which Seed never overwrites.
+func FixturesOutdated(ctx context.Context, conn *sql.DB) bool {
+	var v string
+	err := conn.QueryRowContext(ctx, "SELECT value FROM lab_meta WHERE key = 'seed_version'").Scan(&v)
+	return err == nil && v != SeedVersion
 }
 
 // EnsureSeeded seeds the database automatically if the credential table is empty.
