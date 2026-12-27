@@ -162,6 +162,7 @@ func TestSecureOnly_OmitsAllVulnRoutes(t *testing.T) {
 		"/logoff.php",
 		"/logout.php",
 		"/sql",
+		"/exercises/prepared-statement",
 	} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))

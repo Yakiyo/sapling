@@ -1,0 +1,96 @@
+{{define "content"}}
+<section class="dash-head">
+  <div>
+    <p class="eyebrow">Task 4 &middot; Countermeasure</p>
+    <h1>Fix the Query with a Prepared Statement</h1>
+    <p class="muted">
+      This login query pastes user input into the SQL text, so <code>Admin'#</code> gets in without a password. Rewrite it so the input is sent separately, then check your fix.
+    </p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-secondary" href="/">Back to Portal</a>
+  </div>
+</section>
+
+<section class="panel section">
+  <form method="POST" action="/exercises/prepared-statement" class="form-stack" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{.ResetCSRFToken}}">
+    <div class="field">
+      <label for="defense-query">Login query</label>
+      <textarea id="defense-query" name="query" rows="5" class="sql-input" spellcheck="false" required>{{.Query}}</textarea>
+    </div>
+    <p class="muted">
+      <code>$input_uname</code> is the username as typed. <code>$hashed_pwd</code> is the SHA-1 hash of the password. Put a <code>?</code> where a value belongs, then choose which value fills it.
+    </p>
+    <div class="logic-form-row">
+      {{range .Slots}}
+      {{$selected := .Selected}}
+      <div class="field">
+        <label for="{{.Field}}">Value for ? number {{.Number}}</label>
+        <select id="{{.Field}}" name="{{.Field}}" class="select-input">
+          <option value="">Not used</option>
+          {{range .Options}}
+          <option value="{{.}}"{{if eq . $selected}} selected{{end}}>{{.}}</option>
+          {{end}}
+        </select>
+      </div>
+      {{end}}
+    </div>
+    <div class="dash-actions">
+      <button type="submit" class="btn btn-portal">Check My Fix</button>
+      <a class="btn btn-secondary" href="/exercises/prepared-statement">Start Over</a>
+    </div>
+  </form>
+
+  <details class="hint-box">
+    <summary>Hint 1: what to change</summary>
+    <p>A <code>?</code> replaces the variable and the quotes around it. The database adds no quotes because it never reads the value as SQL.</p>
+  </details>
+  <details class="hint-box">
+    <summary>Hint 2: choosing the values</summary>
+    <p>The first <code>?</code> in the query gets the first value, the second <code>?</code> gets the second. Keep both conditions, joined by <code>AND</code>.</p>
+  </details>
+</section>
+
+{{if .Error}}
+<div class="alert alert-error" role="alert">{{.Error}}</div>
+{{end}}
+
+{{if .Checks}}
+<section class="section">
+  {{if .Solved}}
+  <div class="alert alert-ok" role="status"><strong>Fixed.</strong> Normal logins work and every attack is refused.</div>
+  {{else}}
+  <div class="alert alert-error" role="alert"><strong>Not fixed yet.</strong> {{.Passed}} of {{len .Checks}} checks passed.</div>
+  {{end}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Result</th>
+          <th>Check</th>
+          <th>What happened</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Checks}}
+        <tr>
+          <td>{{if .Passed}}<span class="badge badge-secure">Pass</span>{{else}}<span class="badge badge-vuln">Fail</span>{{end}}</td>
+          <td>{{.Name}}</td>
+          <td>{{if .Passed}}As expected{{else}}{{.Detail}}{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{if .Solved}}
+<section class="panel section">
+  <h2>The same fix in PHP</h2>
+  <p class="muted">In the original lab you would write this in <code>defense/unsafe.php</code>:</p>
+  <pre class="sql-pre"><code>{{.PHP}}</code></pre>
+</section>
+{{end}}
+{{end}}
+{{end}}

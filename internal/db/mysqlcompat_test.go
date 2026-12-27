@@ -217,6 +217,23 @@ func TestRewriteOperators(t *testing.T) {
 	}
 }
 
+func TestCountPlaceholders(t *testing.T) {
+	cases := map[string]int{
+		"a = ? AND b = ?":        2,
+		"a = '?' AND b = \"?\"":  0,
+		"a = 'it''s ?' OR b = ?": 1,
+		"a = ? -- ?\n AND b = ?": 2,
+		"a = ? # ?":              1,
+		"/* ? */ ?":              1,
+		"":                       0,
+	}
+	for in, want := range cases {
+		if got := CountPlaceholders(in); got != want {
+			t.Errorf("CountPlaceholders(%q) = %d, want %d", in, got, want)
+		}
+	}
+}
+
 func TestTranslateMySQLCommand(t *testing.T) {
 	cases := []struct {
 		input         string

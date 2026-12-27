@@ -43,7 +43,7 @@ type PageData struct {
 
 // NewServer constructs a Server using the embedded templates and static assets.
 func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error) {
-	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html", "query_logic.html"}
+	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html", "query_logic.html", "prepared_statement.html"}
 	templates, err := parsePageTemplates(webassets.Files, pages)
 	if err != nil {
 		return nil, err
@@ -125,6 +125,9 @@ func (s *Server) Routes() http.Handler {
 		// The console runs arbitrary SQL, so it is as unsafe as the vulnerable app.
 		mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
 		mux.Handle("POST /sql", auth.ProtectCSRF(http.HandlerFunc(s.handleSQLConsoleExec)))
+		// Task 4 also runs student SQL, though only on a throwaway database.
+		mux.HandleFunc("GET /exercises/prepared-statement", s.handleDefense)
+		mux.Handle("POST /exercises/prepared-statement", auth.ProtectCSRF(http.HandlerFunc(s.handleDefense)))
 
 		requireVuln := func(h http.HandlerFunc) http.Handler {
 			return s.sessions.RequireSession(auth.ModeVuln, "/index.html", h)

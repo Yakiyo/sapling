@@ -173,6 +173,29 @@ func RejectStackedStatements(sqlText string) error {
 	return nil
 }
 
+// CountPlaceholders returns the number of `?` parameters in sqlText, ignoring
+// question marks inside quotes and comments.
+func CountPlaceholders(sqlText string) int {
+	count := 0
+	for i := 0; i < len(sqlText); {
+		rest := sqlText[i:]
+		switch {
+		case rest[0] == '\'' || rest[0] == '"' || rest[0] == '`':
+			i = scanQuoted(sqlText, i, rest[0])
+		case rest[0] == '#' || strings.HasPrefix(rest, "--"):
+			i = scanLineComment(sqlText, i)
+		case strings.HasPrefix(rest, "/*"):
+			i = scanBlockComment(sqlText, i)
+		default:
+			if rest[0] == '?' {
+				count++
+			}
+			i++
+		}
+	}
+	return count
+}
+
 // TranslateMySQLCommand translates MySQL exploratory commands commonly used in
 // SEED Task 1 (USE, SHOW DATABASES/TABLES/COLUMNS, DESCRIBE) into SQLite queries.
 func TranslateMySQLCommand(sqlText string) (translated string, didTranslate bool) {

@@ -5,7 +5,7 @@
 <section class="hero">
   <div class="hero-copy">
     <p class="eyebrow">Self-Contained SQL Injection Lab</p>
-    <h1>Practice all 7 SEED Labs SQL Injection tasks locally — no Docker, PHP, or MySQL.</h1>
+    <h1>Practice every SEED Labs SQL Injection task locally — no Docker, PHP, or MySQL.</h1>
     <p class="lead">
       Sapling pairs a SEED Labs 20.04-compatible vulnerable employee app with a side-by-side hardened counterpart, live SQL query tracing, and an embedded SQLite engine tuned for MySQL&nbsp;8.0 exercise compatibility.
     </p>
@@ -102,6 +102,18 @@
         <a class="btn btn-secondary btn-sm" href="/exercises/query-logic">Open Query Lab</a>
       </div>
     </article>
+    {{if .VulnEnabled}}
+    <article class="card">
+      <div class="card-head">
+        <h3>Task 4: Fix the Query</h3>
+        <span class="badge badge-neutral">Live</span>
+      </div>
+      <p>Turn the vulnerable login query into a prepared statement and test it against real logins and attacks.</p>
+      <div class="card-actions">
+        <a class="btn btn-secondary btn-sm" href="/exercises/prepared-statement">Open Task 4</a>
+      </div>
+    </article>
+    {{end}}
   </div>
 </section>
 
@@ -162,6 +174,12 @@
           <td>Overwrite Boby&rsquo;s password (<code>SHA1</code>) and sign in as Boby</td>
           <td><code>/unsafe_edit_backend.php</code></td>
           <td>Sprint 7</td>
+        </tr>
+        <tr>
+          <td><strong>Task 4</strong></td>
+          <td>Fix the login query with a prepared statement</td>
+          <td><code>/exercises/prepared-statement</code></td>
+          <td>Sprint 8b</td>
         </tr>
       </tbody>
     </table>
