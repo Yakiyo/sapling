@@ -1,0 +1,114 @@
+{{define "content"}}
+<section class="dash-head">
+  <div>
+    <p class="eyebrow">Interactive Query Logic Lab</p>
+    <h1>String Concatenation vs. Parameterized Queries</h1>
+    <p class="muted">
+      Compare how identical payloads alter SQL structure in Vulnerable Mode while staying harmless literal data in Secure Mode. <strong>Dry-run only</strong> &mdash; never modifies the database.
+    </p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-secondary" href="/">Back to Portal</a>
+  </div>
+</section>
+
+<section class="panel section">
+  <div class="preset-row" aria-label="Example SQLi payloads">
+    <span class="muted">Try a payload:</span>
+    <button type="button" class="chip" data-logic-scenario="login" data-logic-input="Alice" data-logic-pw="seedalice">Normal Login</button>
+    <button type="button" class="chip" data-logic-scenario="login" data-logic-input="Admin'#" data-logic-pw="wrong">Task 2.1: Admin'#</button>
+    <button type="button" class="chip" data-logic-scenario="login" data-logic-input="Admin'; UPDATE credential SET Salary=99999 WHERE Name='Alice'; #" data-logic-pw="">Task 2.3: Stacked Query</button>
+    <button type="button" class="chip" data-logic-scenario="profile" data-logic-input="BobyPoor', Salary=1 WHERE Name='Boby' #" data-logic-pw="">Task 3.2: Boby Salary=1</button>
+    <button type="button" class="chip" data-logic-scenario="profile" data-logic-input="Hacked', Password=SHA1('newboby123') WHERE Name='Boby' #" data-logic-pw="">Task 3.3: SHA1() Takeover</button>
+  </div>
+
+  <form method="POST" action="/exercises/query-logic" class="form-stack" autocomplete="off">
+    <div class="logic-form-row">
+      <div class="field">
+        <label for="logic-scenario">Scenario</label>
+        <select id="logic-scenario" name="scenario" class="select-input">
+          <option value="login"{{if eq .Scenario "login"}} selected{{end}}>Login SELECT (Tasks 2.1–2.3)</option>
+          <option value="profile"{{if eq .Scenario "profile"}} selected{{end}}>Profile Edit UPDATE (Tasks 3.1–3.3)</option>
+        </select>
+      </div>
+      <div class="field field-grow">
+        <label for="logic-input">User Input (<code>username</code> or <code>NickName</code>)</label>
+        <input id="logic-input" name="input" type="text" value="{{.Input}}" placeholder="e.g. Admin'#">
+      </div>
+      <div class="field">
+        <label for="logic-pw">Password (optional)</label>
+        <input id="logic-pw" name="password" type="password" placeholder="Always redacted in Secure">
+      </div>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-portal">Compare SQL Queries</button>
+    </div>
+  </form>
+</section>
+
+<section class="compare-grid">
+  <article class="compare-card compare-vuln">
+    <div class="compare-head">
+      <h2>Vulnerable Mode (Concatenated)</h2>
+      {{if .VulnBlocked}}
+      <span class="badge badge-vuln">Blocked (Stacked)</span>
+      {{else}}
+      <span class="badge badge-vuln">Unsafe</span>
+      {{end}}
+    </div>
+
+    <div class="inspector-k">Built SQL (highlighted user input)</div>
+    <pre class="sql-pre"><code>{{range .VulnSegments}}{{if .IsUserInput}}<mark class="sql-hl">{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</code></pre>
+
+    {{if .VulnRewrote}}
+    <p class="compat-note-box">
+      <strong>Compatibility rewrite:</strong> MySQL <code>#</code> comment translated to SQLite <code>--</code> comment.
+    </p>
+    <div class="inspector-k">Prepared SQLite Query</div>
+    <pre class="sql-pre"><code>{{.VulnPrepared}}</code></pre>
+    {{end}}
+
+    {{if .VulnBlocked}}
+    <div class="alert alert-error"><strong>Task 2.3 Protection:</strong> {{.VulnError}}</div>
+    {{end}}
+
+    <p class="compare-explain">{{.VulnExplanation}}</p>
+  </article>
+
+  <article class="compare-card compare-secure">
+    <div class="compare-head">
+      <h2>Secure Mode (Parameterized)</h2>
+      <span class="badge badge-secure">Protected</span>
+    </div>
+
+    <div class="inspector-k">Fixed SQL Statement (never changes)</div>
+    <pre class="sql-pre"><code>{{.SecureSQL}}</code></pre>
+
+    <div class="inspector-k">Bound Parameters (sent separately as data)</div>
+    <table class="mini-table">
+      <thead>
+        <tr>
+          <th>Parameter</th>
+          <th>Bound Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .SecureParams}}
+        <tr>
+          <td><code>{{.Name}}</code></td>
+          <td>
+            {{if .Redacted}}
+            <span class="badge badge-muted">{{.Value}}</span>
+            {{else}}
+            <code>{{.Value}}</code>
+            {{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+
+    <p class="compare-explain">{{.SecureExplanation}}</p>
+  </article>
+</section>
+{{end}}

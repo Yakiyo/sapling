@@ -2,11 +2,30 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/Yakiyo/sapling/internal/db"
+	"github.com/Yakiyo/sapling/internal/model"
 	"github.com/Yakiyo/sapling/internal/vuln"
 )
+
+// QueryLogicPageData powers /exercises/query-logic dry-run comparator.
+type QueryLogicPageData struct {
+	PageData
+	Scenario          string
+	Input             string
+	Password          string
+	VulnSegments      []model.SQLSegment
+	VulnPrepared      string
+	VulnRewrote       bool
+	VulnBlocked       bool
+	VulnError         string
+	VulnExplanation   string
+	SecureSQL         string
+	SecureParams      []model.QueryParam
+	SecureExplanation string
+}
 
 // HomePageData extends PageData with optional portal notices.
 type HomePageData struct {
@@ -119,4 +138,81 @@ func (s *Server) handleSQLConsoleExec(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.render(w, status, "sql_console.html", data)
+}
+
+func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	scenario := r.FormValue("scenario")
+	if scenario != "profile" {
+		scenario = "login"
+	}
+
+	input := r.FormValue("input")
+	password := r.FormValue("password")
+	hasSubmitted := r.Method == http.MethodPost || r.URL.Query().Has("input") || r.URL.Query().Has("scenario")
+	if !hasSubmitted {
+		input = "Admin'#"
+		password = "wrong"
+	}
+
+	var (
+		vulnRaw     string
+		secureSQL   string
+		secParams   []model.QueryParam
+		vulnExplain string
+		secExplain  string
+	)
+
+	if scenario == "profile" {
+		vulnRaw = fmt.Sprintf(
+			"UPDATE credential SET nickname='%s', email='alice@seed.test', address='100 Lab Way', PhoneNumber='555-0101' WHERE ID=2",
+			input,
+		)
+		secureSQL = "UPDATE credential SET nickname = ?, Email = ?, Address = ?, PhoneNumber = ? WHERE ID = ?"
+		secParams = []model.QueryParam{
+			{Name: "nickname", Value: input},
+			{Name: "email", Value: "alice@seed.test"},
+			{Name: "address", Value: "100 Lab Way"},
+			{Name: "phone", Value: "555-0101"},
+			{Name: "id", Value: "2"},
+		}
+		vulnExplain = "User input is concatenated directly into the SET clause. A single quote closes nickname, allowing extra column assignments (like Salary=1 or Password=SHA1(...)) and a new WHERE clause, while '#' comments out the original WHERE ID=2 restriction."
+		secExplain = "The UPDATE statement structure and WHERE ID = ? clause are fixed before your input arrives. Input is bound strictly as a literal string value for nickname — it can never alter Salary, Password, or another user's row."
+	} else {
+		vulnRaw = fmt.Sprintf(
+			"SELECT id, name, eid, salary, birth, ssn, phonenumber, address, email, nickname FROM credential WHERE name = '%s' AND Password = '%s'",
+			input, db.SHA1Hex(password),
+		)
+		secureSQL = "SELECT ID, Name, EID, Salary, birth, ssn, PhoneNumber, Address, Email, nickname, PasswordBcrypt FROM credential WHERE Name = ? LIMIT 1"
+		secParams = []model.QueryParam{
+			{Name: "username", Value: input},
+			{Name: "password (bcrypt verify)", Value: model.RedactedValue, Redacted: true},
+		}
+		vulnExplain = "User input is concatenated directly inside single quotes. A quote closes the name string early and '#' comments out the entire AND Password = '...' check, letting an attacker sign in without knowing the password."
+		secExplain = "The SELECT statement structure is compiled separately from data. The database searches strictly for a row whose literal Name equals the bound value, then verifies the salted bcrypt hash in Go memory."
+	}
+
+	prepared, rewrote, err := db.PrepareVulnQuery(vulnRaw)
+	blocked := err != nil
+	vulnErr := ""
+	if err != nil {
+		vulnErr = err.Error()
+		vulnExplain = "Multiple semicolon-separated statements were detected. Matching PHP mysqli::query() (Task 2.3), Sapling blocks the entire query before executing anything."
+	}
+
+	data := QueryLogicPageData{
+		PageData:          s.pageData(w, r, "Query Logic Lab", "portal", "logic"),
+		Scenario:          scenario,
+		Input:             input,
+		VulnSegments:      model.BuildSQLSegments(vulnRaw, input),
+		VulnPrepared:      prepared,
+		VulnRewrote:       rewrote,
+		VulnBlocked:       blocked,
+		VulnError:         vulnErr,
+		VulnExplanation:   vulnExplain,
+		SecureSQL:         secureSQL,
+		SecureParams:      secParams,
+		SecureExplanation: secExplain,
+	}
+	s.render(w, http.StatusOK, "query_logic.html", data)
 }

@@ -115,3 +115,21 @@ func TestQueryTrace(t *testing.T) {
 		t.Errorf("expected exactly 1 compat note (empty ignored), got %v", tr.CompatibilityNotes)
 	}
 }
+
+func TestBuildSQLSegments(t *testing.T) {
+	sql := "SELECT * FROM credential WHERE name = 'Admin'#' AND Password = 'x'"
+	segs := BuildSQLSegments(sql, "Admin'#")
+	if len(segs) != 3 {
+		t.Fatalf("expected 3 segments, got %d: %+v", len(segs), segs)
+	}
+	if segs[0].IsUserInput || !segs[1].IsUserInput || segs[1].Text != "Admin'#" || segs[2].IsUserInput {
+		t.Fatalf("unexpected segments: %+v", segs)
+	}
+	// Empty target or missing target returns single unhighlighted segment.
+	if s := BuildSQLSegments(sql, ""); len(s) != 1 || s[0].IsUserInput {
+		t.Fatalf("expected single plain segment for empty target, got %+v", s)
+	}
+	if s := BuildSQLSegments(sql, "nonexistent"); len(s) != 1 || s[0].IsUserInput {
+		t.Fatalf("expected single plain segment for missing target, got %+v", s)
+	}
+}

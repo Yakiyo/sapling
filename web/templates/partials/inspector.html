@@ -1,0 +1,83 @@
+{{define "inspector"}}
+{{if .}}
+<details class="inspector inspector-{{.Mode}}" open>
+  <summary class="inspector-summary">
+    <span class="inspector-title">SQL Query Inspector</span>
+    <span class="inspector-meta">
+      <span class="inspector-label">{{.Label}}</span>
+      {{if eq .Mode "vuln"}}
+      <span class="badge badge-vuln">VULN</span>
+      {{else if eq .Mode "secure"}}
+      <span class="badge badge-secure">SECURE</span>
+      {{else}}
+      <span class="badge badge-neutral">SQL</span>
+      {{end}}
+      {{if .Blocked}}
+      <span class="badge badge-vuln">BLOCKED</span>
+      {{end}}
+    </span>
+  </summary>
+
+  <div class="inspector-body">
+    <div class="inspector-grid">
+      <div>
+        <div class="inspector-k">Intended SQL</div>
+        <pre class="sql-pre"><code>{{.IntendedSQL}}</code></pre>
+      </div>
+      <div>
+        <div class="inspector-k">Executed SQL</div>
+        <pre class="sql-pre"><code>{{.ExecutedSQL}}</code></pre>
+      </div>
+    </div>
+
+    {{if .CompatibilityNotes}}
+    <div class="inspector-notes">
+      <strong>MySQL &rarr; SQLite Compatibility:</strong>
+      {{range .CompatibilityNotes}}
+      <span class="compat-chip">{{.}}</span>
+      {{end}}
+    </div>
+    {{end}}
+
+    {{if .Params}}
+    <div class="inspector-params">
+      <div class="inspector-k">Bound Parameters</div>
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Params}}
+          <tr>
+            <td><code>{{.Name}}</code></td>
+            <td>
+              {{if .Redacted}}
+              <span class="badge badge-muted">{{.Value}}</span>
+              {{else}}
+              <code>{{.Value}}</code>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{end}}
+
+    <div class="inspector-stats">
+      <span><strong>Rows returned:</strong> {{.RowCount}}</span>
+      <span><strong>Rows affected:</strong> {{.RowsAffected}}</span>
+    </div>
+
+    {{if .Error}}
+    <div class="inspector-error" role="status">
+      <strong>{{if eq .Mode "secure"}}Outcome:{{else}}Diagnostic Error:{{end}}</strong> {{.Error}}
+    </div>
+    {{end}}
+  </div>
+</details>
+{{end}}
+{{end}}

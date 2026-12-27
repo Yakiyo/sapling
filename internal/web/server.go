@@ -42,7 +42,7 @@ type PageData struct {
 
 // NewServer constructs a Server using the embedded templates and static assets.
 func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error) {
-	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html"}
+	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html", "query_logic.html"}
 	templates, err := parsePageTemplates(webassets.Files, pages)
 	if err != nil {
 		return nil, err
@@ -63,12 +63,23 @@ func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error)
 	}, nil
 }
 
-// parsePageTemplates parses layout.html freshly for every page template so each
-// page's {{define "content"}} block stays strictly isolated with no collisions.
+// parsePageTemplates parses layout.html and shared partials freshly for every
+// page template so each page's {{define "content"}} block stays isolated.
 func parsePageTemplates(files fs.FS, pages []string) (map[string]*template.Template, error) {
+	hasInspector := false
+	if _, err := fs.Stat(files, "templates/partials/inspector.html"); err == nil {
+		hasInspector = true
+	}
+
 	out := make(map[string]*template.Template, len(pages))
 	for _, page := range pages {
-		tmpl, err := template.New("layout.html").ParseFS(files, "templates/layout.html", "templates/"+page)
+		patterns := []string{"templates/layout.html"}
+		if hasInspector {
+			patterns = append(patterns, "templates/partials/inspector.html")
+		}
+		patterns = append(patterns, "templates/"+page)
+
+		tmpl, err := template.New("layout.html").ParseFS(files, patterns...)
 		if err != nil {
 			return nil, fmt.Errorf("parse template %q: %w", page, err)
 		}
@@ -84,6 +95,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
 	mux.HandleFunc("POST /sql", s.handleSQLConsoleExec)
+	mux.HandleFunc("GET /exercises/query-logic", s.handleQueryLogic)
+	mux.HandleFunc("POST /exercises/query-logic", s.handleQueryLogic)
 	mux.Handle("POST /lab/reset", auth.ProtectCSRF(http.HandlerFunc(s.handleLabReset)))
 
 	// Vulnerable SEED Labs drop-in routes + /vuln/* aliases (omitted in --secure-only mode).

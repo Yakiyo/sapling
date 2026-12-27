@@ -31,6 +31,22 @@
       return;
     }
 
+    var logicBtn = event.target.closest("[data-logic-scenario]");
+    if (logicBtn) {
+      var scenarioEl = document.getElementById("logic-scenario");
+      var inputEl = document.getElementById("logic-input");
+      var pwEl = document.getElementById("logic-pw");
+      if (scenarioEl && inputEl && pwEl) {
+        scenarioEl.value = logicBtn.getAttribute("data-logic-scenario") || "login";
+        inputEl.value = logicBtn.getAttribute("data-logic-input") || "";
+        pwEl.value = logicBtn.getAttribute("data-logic-pw") || "";
+        if (inputEl.form) {
+          inputEl.form.submit();
+        }
+      }
+      return;
+    }
+
     var confirmEl = event.target.closest("[data-confirm]");
     if (confirmEl) {
       var message = confirmEl.getAttribute("data-confirm");

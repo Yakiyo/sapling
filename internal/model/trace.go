@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // TraceMode identifies which execution mode produced a QueryTrace.
 type TraceMode string
 
@@ -71,4 +73,34 @@ func (t *QueryTrace) AddCompatNote(note string) {
 // HasCompatNote reports whether any compatibility notes were attached.
 func (t *QueryTrace) HasCompatNote() bool {
 	return len(t.CompatibilityNotes) > 0
+}
+
+// SQLSegment represents a contiguous piece of SQL text tagged with whether it
+// originated directly from user input so templates can highlight injected input
+// visually while keeping full html/template auto-escaping.
+type SQLSegment struct {
+	Text        string
+	IsUserInput bool
+}
+
+// BuildSQLSegments splits sqlText into plain and highlighted segments around the
+// first occurrence of target (if non-empty). Safe against XSS because callers
+// render Text through Go's html/template without template.HTML.
+func BuildSQLSegments(sqlText, target string) []SQLSegment {
+	if target == "" {
+		return []SQLSegment{{Text: sqlText}}
+	}
+	idx := strings.Index(sqlText, target)
+	if idx < 0 {
+		return []SQLSegment{{Text: sqlText}}
+	}
+	var segs []SQLSegment
+	if idx > 0 {
+		segs = append(segs, SQLSegment{Text: sqlText[:idx]})
+	}
+	segs = append(segs, SQLSegment{Text: sqlText[idx : idx+len(target)], IsUserInput: true})
+	if rest := sqlText[idx+len(target):]; rest != "" {
+		segs = append(segs, SQLSegment{Text: rest})
+	}
+	return segs
 }
