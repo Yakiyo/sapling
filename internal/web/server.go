@@ -41,7 +41,7 @@ type PageData struct {
 
 // NewServer constructs a Server using the embedded templates and static assets.
 func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error) {
-	pages := []string{"home.html"}
+	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html"}
 	templates, err := parsePageTemplates(webassets.Files, pages)
 	if err != nil {
 		return nil, err
@@ -81,6 +81,18 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleHome)
 	mux.HandleFunc("GET /health", s.handleHealth)
+
+	// Secure Employee App routes (always enabled, including --secure-only).
+	requireSecure := func(h http.HandlerFunc) http.Handler {
+		return s.sessions.RequireSession(auth.ModeSecure, "/secure/login", h)
+	}
+	mux.HandleFunc("GET /secure/login", s.handleSecureLoginForm)
+	mux.Handle("POST /secure/login", auth.ProtectCSRF(http.HandlerFunc(s.handleSecureLoginSubmit)))
+	mux.Handle("POST /secure/logout", auth.ProtectCSRF(http.HandlerFunc(s.handleSecureLogout)))
+	mux.Handle("GET /secure/home", requireSecure(s.handleSecureHome))
+	mux.Handle("GET /secure/profile/edit", requireSecure(s.handleSecureProfileEditForm))
+	mux.Handle("POST /secure/profile/edit", auth.ProtectCSRF(requireSecure(s.handleSecureProfileEditSubmit)))
+	mux.Handle("POST /secure/profile/password", auth.ProtectCSRF(requireSecure(s.handleSecurePasswordChange)))
 
 	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(s.staticFS)))
 	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

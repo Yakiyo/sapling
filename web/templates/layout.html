@@ -20,7 +20,7 @@
         {{if .VulnEnabled}}
         <span class="nav-link disabled" title="Available in Sprint 6">SEED Lab</span>
         {{end}}
-        <span class="nav-link disabled" title="Available in Sprint 5">Secure App</span>
+        <a href="/secure/login" class="nav-link{{if eq .ActiveNav "secure"}} active active-secure{{end}}">Secure App</a>
         <span class="nav-link disabled" title="Available in Sprint 6">SQL Console</span>
         <span class="nav-link disabled" title="Available in Sprint 9">Exercises</span>
       </nav>

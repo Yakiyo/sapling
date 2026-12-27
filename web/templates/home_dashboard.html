@@ -1,0 +1,85 @@
+{{define "content"}}
+<section class="dash-head">
+  <div>
+    <p class="eyebrow {{if eq .Mode "vuln"}}eyebrow-vuln{{else}}eyebrow-secure{{end}}">
+      {{if eq .Mode "vuln"}}Vulnerable Employee Dashboard{{else}}Secure Employee Dashboard{{end}}
+    </p>
+    <h1>Welcome, {{.CurrentUser.Name}}</h1>
+    <p class="muted">
+      {{if .IsAdmin}}
+      Administrator access &mdash; showing all {{len .Employees}} employee records.
+      {{else}}
+      Employee access &mdash; showing your own profile only.
+      {{end}}
+    </p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn {{if eq .Mode "vuln"}}btn-vuln-outline{{else}}btn-secure-outline{{end}}" href="{{.EditURL}}">Edit Profile</a>
+    {{if eq .LogoutMethod "GET"}}
+    <a class="btn btn-secondary" href="{{.LogoutURL}}">Log Out</a>
+    {{else}}
+    <form method="POST" action="{{.LogoutURL}}" class="inline-form">
+      {{if .CSRFToken}}
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{end}}
+      <button type="submit" class="btn btn-secondary">Log Out</button>
+    </form>
+    {{end}}
+  </div>
+</section>
+
+{{if .Notice}}
+<div class="alert alert-ok" role="status">{{.Notice}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-error" role="alert">{{.Error}}</div>
+{{end}}
+
+<section class="section">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>EID</th>
+          <th>Nickname</th>
+          <th>Salary</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Address</th>
+          <th>Birth</th>
+          <th>SSN</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Employees}}
+        <tr>
+          <td>{{.ID}}</td>
+          <td><strong>{{.Name}}</strong></td>
+          <td><code>{{.EID}}</code></td>
+          <td>{{.Nickname}}</td>
+          <td>${{.Salary}}</td>
+          <td>{{.Email}}</td>
+          <td>{{.PhoneNumber}}</td>
+          <td>{{.Address}}</td>
+          <td>{{.Birth}}</td>
+          <td><code>{{.SSN}}</code></td>
+        </tr>
+        {{else}}
+        <tr>
+          <td colspan="10" class="muted">No employee records found.</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{if eq .Mode "secure"}}
+<section class="info-strip">
+  <strong>Defenses active on this page:</strong>
+  Parameterized SQLite lookups (<code>?</code> placeholders), salted <code>bcrypt</code> password checks, server-verified RBAC, CSRF protection, and HTML auto-escaping.
+</section>
+{{end}}
+{{end}}

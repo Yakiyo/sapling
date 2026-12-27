@@ -1,0 +1,54 @@
+{{define "content"}}
+<section class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-head">
+      <p class="eyebrow {{if eq .Mode "vuln"}}eyebrow-vuln{{else}}eyebrow-secure{{end}}">
+        {{if eq .Mode "vuln"}}SEED Labs Compatible App{{else}}Hardened Reference App{{end}}
+      </p>
+      <h1>{{.Heading}}</h1>
+      <p class="muted">{{.Subheading}}</p>
+    </div>
+
+    {{if .Error}}
+    <div class="alert alert-error" role="alert">{{.Error}}</div>
+    {{end}}
+    {{if .Notice}}
+    <div class="alert alert-ok" role="status">{{.Notice}}</div>
+    {{end}}
+
+    <form method="{{.FormMethod}}" action="{{.FormAction}}" class="form-stack" autocomplete="off">
+      {{if .CSRFToken}}
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{end}}
+
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="{{.Username}}" placeholder="e.g. Alice" required>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="Password" type="password" placeholder="Enter password">
+      </div>
+
+      <button type="submit" class="btn {{if eq .Mode "vuln"}}btn-vuln{{else}}btn-secure{{end}} btn-block">
+        Sign In
+      </button>
+    </form>
+
+    <details class="hint-box">
+      <summary>Baseline demo accounts</summary>
+      <ul class="demo-list">
+        <li><code>Admin</code> / <code>seedadmin</code> (views all employees)</li>
+        <li><code>Alice</code> / <code>seedalice</code> (standard employee)</li>
+        <li><code>Boby</code> / <code>seedboby</code> (standard employee)</li>
+        <li><code>Ryan</code> / <code>seedryan</code> &middot; <code>Samy</code> / <code>seedsamy</code> &middot; <code>Ted</code> / <code>seedted</code></li>
+      </ul>
+    </details>
+
+    <div class="auth-footer">
+      <a href="/">Back to Portal</a>
+    </div>
+  </div>
+</section>
+{{end}}

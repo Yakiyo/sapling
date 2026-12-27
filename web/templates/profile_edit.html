@@ -1,0 +1,114 @@
+{{define "content"}}
+<section class="dash-head">
+  <div>
+    <p class="eyebrow {{if eq .Mode "vuln"}}eyebrow-vuln{{else}}eyebrow-secure{{end}}">
+      {{if eq .Mode "vuln"}}Vulnerable Profile Editor{{else}}Secure Profile Editor{{end}}
+    </p>
+    <h1>Edit Profile &mdash; {{.Profile.Name}}</h1>
+    <p class="muted">
+      Employee ID <code>{{.Profile.EID}}</code> &middot; Current Salary: <strong>${{.Profile.Salary}}</strong>
+    </p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-secondary" href="{{.HomeURL}}">Back to Dashboard</a>
+  </div>
+</section>
+
+{{if .Notice}}
+<div class="alert alert-ok" role="status">{{.Notice}}</div>
+{{end}}
+{{if .Error}}
+<div class="alert alert-error" role="alert">{{.Error}}</div>
+{{end}}
+
+<section class="edit-grid">
+  <div class="panel">
+    <h2>Profile Details</h2>
+    <p class="muted panel-sub">
+      {{if eq .Mode "secure"}}
+      Only allowlisted fields are updated using a parameterized <code>UPDATE ... WHERE ID = ?</code> bound to your session.
+      {{else}}
+      SEED Labs compatible profile form submitting directly to <code>{{.FormAction}}</code>.
+      {{end}}
+    </p>
+
+    <form method="{{.FormMethod}}" action="{{.FormAction}}" class="form-stack" autocomplete="off">
+      {{if .CSRFToken}}
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{end}}
+
+      <div class="field">
+        <label for="nickname">NickName</label>
+        <input id="nickname" name="NickName" type="text" value="{{.Profile.Nickname}}" required>
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="Email" type="email" value="{{.Profile.Email}}" required>
+      </div>
+
+      <div class="field">
+        <label for="address">Address</label>
+        <input id="address" name="Address" type="text" value="{{.Profile.Address}}">
+      </div>
+
+      <div class="field">
+        <label for="phone">PhoneNumber</label>
+        <input id="phone" name="PhoneNumber" type="text" value="{{.Profile.PhoneNumber}}">
+      </div>
+
+      {{if eq .Mode "vuln"}}
+      <div class="field">
+        <label for="profile-password">Password (optional)</label>
+        <input id="profile-password" name="Password" type="password" placeholder="Leave blank to keep current password">
+      </div>
+      {{end}}
+
+      <button type="submit" class="btn {{if eq .Mode "vuln"}}btn-vuln{{else}}btn-secure{{end}}">
+        Save Profile
+      </button>
+    </form>
+  </div>
+
+  {{if .ShowPasswordChange}}
+  <div class="panel">
+    <h2>Change Password</h2>
+    <p class="muted panel-sub">
+      Requires your current password, hashes the new password with salted <code>bcrypt</code>, and rotates your session ID.
+    </p>
+
+    {{if .PasswordError}}
+    <div class="alert alert-error" role="alert">{{.PasswordError}}</div>
+    {{end}}
+    {{if .PasswordNotice}}
+    <div class="alert alert-ok" role="status">{{.PasswordNotice}}</div>
+    {{end}}
+
+    <form method="POST" action="{{.PasswordAction}}" class="form-stack" autocomplete="off">
+      {{if .CSRFToken}}
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{end}}
+
+      <div class="field">
+        <label for="current-password">Current Password</label>
+        <input id="current-password" name="current_password" type="password" required>
+      </div>
+
+      <div class="field">
+        <label for="new-password">New Password (8+ characters)</label>
+        <input id="new-password" name="new_password" type="password" minlength="8" maxlength="72" required>
+      </div>
+
+      <div class="field">
+        <label for="confirm-password">Confirm New Password</label>
+        <input id="confirm-password" name="confirm_password" type="password" minlength="8" maxlength="72" required>
+      </div>
+
+      <button type="submit" class="btn btn-secure-outline">
+        Update Password
+      </button>
+    </form>
+  </div>
+  {{end}}
+</section>
+{{end}}
