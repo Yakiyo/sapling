@@ -92,12 +92,17 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	dbOK, count := db.Health(r.Context(), s.db)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	status, code := "ok", http.StatusOK
+	if !dbOK {
+		status, code = "degraded", http.StatusServiceUnavailable
+	}
 	resp := healthResponse{
-		Status:        "ok",
+		Status:        status,
 		DBOK:          dbOK,
 		EmployeeCount: count,
 		VulnEnabled:   s.cfg.VulnEnabled(),
 	}
+	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(resp)
 }
 

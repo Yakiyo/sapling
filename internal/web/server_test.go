@@ -144,6 +144,18 @@ func TestHealthEndpoint(t *testing.T) {
 	}
 }
 
+func TestHealthEndpoint_ReportsMissingTable(t *testing.T) {
+	srv := newTestServer(t, false)
+	if _, err := srv.db.ExecContext(context.Background(), "DROP TABLE credential"); err != nil {
+		t.Fatalf("drop failed: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"status":"degraded"`) {
+		t.Fatalf("got %d %s, want 503 degraded", rec.Code, rec.Body.String())
+	}
+}
+
 func TestTemplates_AutoEscapesUntrustedStrings(t *testing.T) {
 	srv := newTestServer(t, false)
 

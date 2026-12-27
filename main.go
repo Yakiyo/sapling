@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -80,6 +81,9 @@ func resolveCommand(args []string) (cmd string, cmdArgs []string) {
 
 func runServe(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	cfg, err := config.Load("sapling serve", args, getenv, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
@@ -101,11 +105,6 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 		fmt.Fprintf(stdout, "Initialized and seeded baseline SEED fixtures into %s\n", cfg.DBPath)
 	}
 
-	webSrv, err := web.NewServer(cfg, conn, version)
-	if err != nil {
-		fmt.Fprintf(stderr, "error: failed to initialize web server: %v\n", err)
-		return 1
-	}
 
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
@@ -113,6 +112,16 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 		return 1
 	}
 
+	defer func() { _ = ln.Close() }()
+	if addr, ok := ln.Addr().(*net.TCPAddr); ok {
+		cfg.Port = addr.Port // the real port when --port 0 was requested
+	}
+
+	webSrv, err := web.NewServer(cfg, conn, version)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to initialize web server: %v\n", err)
+		return 1
+	}
 	srv := &http.Server{
 		Handler:           webSrv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -127,6 +136,9 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 
 func runSeed(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	dbPath, err := loadDBPath("sapling seed", args, getenv, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
@@ -153,6 +165,9 @@ func runSeed(ctx context.Context, args []string, getenv func(string) string, std
 
 func runReset(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	dbPath, err := loadDBPath("sapling reset", args, getenv, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
@@ -182,12 +197,16 @@ func runSQL(ctx context.Context, args []string, getenv func(string) string, stdi
 	fs := flag.NewFlagSet("sapling sql", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&dbPath, "db", dbPath, "Path to SQLite database file")
-	if err := fs.Parse(args); err != nil {
+	words, err := parseSQLArgs(fs, args)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
+	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
 
-	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	query := strings.TrimSpace(strings.Join(words, " "))
 	if query == "" && stdin != nil {
 		raw, err := io.ReadAll(stdin)
 		if err != nil {
@@ -235,6 +254,28 @@ func runSQL(ctx context.Context, args []string, getenv func(string) string, stdi
 
 	fmt.Fprintf(stdout, "OK (%d row(s) affected)\n", res.RowsAffected)
 	return 0
+}
+
+// parseSQLArgs parses flags and returns the words of the query. The flag package
+// stops at the first non-flag argument, so --db after the query is handled here;
+// anything else is kept because SQL itself may contain words such as "-1".
+func parseSQLArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var words []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		args = fs.Args()
+		i := slices.IndexFunc(args, func(a string) bool {
+			name, _, _ := strings.Cut(a, "=")
+			return name == "--db" || name == "-db"
+		})
+		if i < 0 {
+			return append(words, args...), nil
+		}
+		words = append(words, args[:i]...)
+		args = args[i:]
+	}
 }
 
 func loadDBPath(name string, args []string, getenv func(string) string, stderr io.Writer) (string, error) {

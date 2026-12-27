@@ -5,6 +5,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -155,6 +156,45 @@ func TestRun_SQLCommand_AT1(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "multi-statement") {
 		t.Fatalf("expected multi-statement error, got %q", stderr.String())
+	}
+}
+
+func TestRun_SQLFlagAfterQuery(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	for _, args := range [][]string{
+		{"SELECT -1 AS n", "--db", "DB"},
+		{"SELECT -1 AS n", "--db=DB"},
+		{"SELECT", "-1", "AS", "n", "-db", "DB"},
+		{"--db", "DB", "SELECT", "-1", "AS", "n"},
+	} {
+		dbPath := filepath.Join(t.TempDir(), "after.db")
+		full := []string{"sql"}
+		for _, a := range args {
+			full = append(full, strings.Replace(a, "DB", dbPath, 1))
+		}
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), full, noEnv, &stdout, &stderr); code != 0 {
+			t.Fatalf("%v: exit %d: %s", args, code, stderr.String())
+		}
+		if got := strings.Fields(stdout.String()); len(got) < 2 || got[0] != "n" || got[1] != "-1" {
+			t.Errorf("%v: unexpected output %q", args, stdout.String())
+		}
+		if _, err := os.Stat(dbPath); err != nil {
+			t.Errorf("%v: --db was ignored: %v", args, err)
+		}
+	}
+}
+
+func TestRun_SubcommandHelpExitsZero(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	for _, cmd := range []string{"serve", "seed", "reset", "sql"} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), []string{cmd, "--help"}, noEnv, &stdout, &stderr); code != 0 {
+			t.Errorf("%s --help: exit %d, want 0", cmd, code)
+		}
+		if strings.Contains(stderr.String(), "error:") {
+			t.Errorf("%s --help printed an error: %s", cmd, stderr.String())
+		}
 	}
 }
 
