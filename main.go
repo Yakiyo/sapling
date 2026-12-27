@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -15,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Yakiyo/sapling/internal/config"
+	"github.com/Yakiyo/sapling/internal/db"
 )
 
 var (
@@ -44,11 +47,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case "serve":
 		return runServe(ctx, cmdArgs, getenv, stdout, stderr)
 	case "seed":
-		fmt.Fprintln(stderr, "error: 'seed' command is not yet implemented (scheduled for Sprint 2)")
-		return 1
+		return runSeed(ctx, cmdArgs, getenv, stdout, stderr)
 	case "reset":
-		fmt.Fprintln(stderr, "error: 'reset' command is not yet implemented (scheduled for Sprint 2)")
-		return 1
+		return runReset(ctx, cmdArgs, getenv, stdout, stderr)
 	case "sql":
 		fmt.Fprintln(stderr, "error: 'sql' command is not yet implemented (scheduled for Sprint 6)")
 		return 1
@@ -91,6 +92,22 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 		return 2
 	}
 
+	conn, err := db.Open(cfg.DBPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to open database: %v\n", err)
+		return 1
+	}
+	defer func() { _ = conn.Close() }()
+
+	seeded, err := db.EnsureSeeded(ctx, conn)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to seed database: %v\n", err)
+		return 1
+	}
+	if seeded {
+		fmt.Fprintf(stdout, "Initialized and seeded baseline SEED fixtures into %s\n", cfg.DBPath)
+	}
+
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		fmt.Fprintf(stderr, "error: failed to listen on %s: %v\n", cfg.Addr(), err)
@@ -98,7 +115,7 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 	}
 
 	srv := &http.Server{
-		Handler:           newMux(cfg),
+		Handler:           newMux(cfg, conn),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -107,6 +124,77 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 		return 1
 	}
 	return 0
+}
+
+func runSeed(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	dbPath, err := loadDBPath("sapling seed", args, getenv, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to open database: %v\n", err)
+		return 1
+	}
+	defer func() { _ = conn.Close() }()
+
+	inserted, err := db.Seed(ctx, conn)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to seed database: %v\n", err)
+		return 1
+	}
+	if inserted == 0 {
+		fmt.Fprintf(stdout, "Database %s already seeded (0 rows inserted)\n", dbPath)
+	} else {
+		fmt.Fprintf(stdout, "Seeded %d baseline employee record(s) into %s\n", inserted, dbPath)
+	}
+	return 0
+}
+
+func runReset(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	dbPath, err := loadDBPath("sapling reset", args, getenv, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to open database: %v\n", err)
+		return 1
+	}
+	defer func() { _ = conn.Close() }()
+
+	if err := db.Reset(ctx, conn); err != nil {
+		fmt.Fprintf(stderr, "error: failed to reset database: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Reset %s to the 6 canonical SEED Labs employee fixtures\n", dbPath)
+	return 0
+}
+
+func loadDBPath(name string, args []string, getenv func(string) string, stderr io.Writer) (string, error) {
+	dbPath := config.DefaultDBPath
+	if getenv != nil {
+		if v := strings.TrimSpace(getenv("SAPLING_DB")); v != "" {
+			dbPath = v
+		}
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	if stderr != nil {
+		fs.SetOutput(stderr)
+	}
+	fs.StringVar(&dbPath, "db", dbPath, "Path to SQLite database file")
+	if err := fs.Parse(args); err != nil {
+		return "", err
+	}
+	if fs.NArg() > 0 {
+		return "", fmt.Errorf("unexpected positional arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if strings.TrimSpace(dbPath) == "" {
+		return "", errors.New("database path must not be empty")
+	}
+	return dbPath, nil
 }
 
 func serve(ctx context.Context, ln net.Listener, srv *http.Server, cfg config.Config, stdout io.Writer) error {
@@ -142,14 +230,15 @@ func serve(ctx context.Context, ln net.Listener, srv *http.Server, cfg config.Co
 	}
 }
 
-func newMux(cfg config.Config) *http.ServeMux {
+func newMux(cfg config.Config, conn *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		dbOK, count := db.Health(r.Context(), conn)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		resp := healthResponse{
 			Status:        "ok",
-			DBOK:          false,
-			EmployeeCount: 0,
+			DBOK:          dbOK,
+			EmployeeCount: count,
 			VulnEnabled:   cfg.VulnEnabled(),
 		}
 		_ = json.NewEncoder(w).Encode(resp)
@@ -173,8 +262,8 @@ Usage:
 
 Commands:
   serve     Start the local HTTP server (default when no command is given)
-  seed      Initialize and seed the SQLite database (Sprint 2)
-  reset     Reset the SQLite database to baseline SEED fixtures (Sprint 2)
+  seed      Initialize and seed the SQLite database (idempotent)
+  reset     Reset the SQLite database to the 6 baseline SEED fixtures
   sql       Run an interactive or one-shot SQL query (Sprint 6)
   version   Print version information
   help      Show this help message

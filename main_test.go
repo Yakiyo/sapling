@@ -7,11 +7,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Yakiyo/sapling/internal/config"
+	"github.com/Yakiyo/sapling/internal/db"
 )
 
 func TestResolveCommand(t *testing.T) {
@@ -96,7 +98,50 @@ func TestRun_CLIUnsafeHostAndSubcommands(t *testing.T) {
 	})
 }
 
+func TestRun_SeedAndResetCommands(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	dbPath := filepath.Join(t.TempDir(), "cli.db")
+
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"seed", "--db", dbPath}, noEnv, &stdout, &stderr); code != 0 {
+		t.Fatalf("seed failed with code %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Seeded 6") {
+		t.Fatalf("expected 'Seeded 6' output, got %q", stdout.String())
+	}
+
+	// Second seed must be idempotent.
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), []string{"seed", "--db", dbPath}, noEnv, &stdout, &stderr); code != 0 {
+		t.Fatalf("second seed failed with code %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "already seeded") {
+		t.Fatalf("expected idempotent 'already seeded' output, got %q", stdout.String())
+	}
+
+	// Reset restores cleanly.
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), []string{"reset", "--db", dbPath}, noEnv, &stdout, &stderr); code != 0 {
+		t.Fatalf("reset failed with code %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Reset") {
+		t.Fatalf("expected reset confirmation, got %q", stdout.String())
+	}
+}
+
 func TestHealthEndpoint(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "health.db")
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := db.Seed(context.Background(), conn); err != nil {
+		t.Fatalf("db.Seed failed: %v", err)
+	}
+
 	cases := []struct {
 		name       string
 		secureOnly bool
@@ -113,7 +158,7 @@ func TestHealthEndpoint(t *testing.T) {
 
 			req := httptest.NewRequest(http.MethodGet, "/health", nil)
 			rec := httptest.NewRecorder()
-			newMux(cfg).ServeHTTP(rec, req)
+			newMux(cfg, conn).ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusOK {
 				t.Fatalf("expected 200 OK, got %d", rec.Code)
@@ -128,6 +173,12 @@ func TestHealthEndpoint(t *testing.T) {
 			if got.Status != "ok" {
 				t.Errorf("expected status ok, got %q", got.Status)
 			}
+			if !got.DBOK {
+				t.Errorf("expected db_ok=true")
+			}
+			if got.EmployeeCount != 6 {
+				t.Errorf("expected employee_count=6, got %d", got.EmployeeCount)
+			}
 			if got.VulnEnabled != tc.wantVuln {
 				t.Errorf("expected vuln_enabled=%v, got %v", tc.wantVuln, got.VulnEnabled)
 			}
@@ -138,6 +189,16 @@ func TestHealthEndpoint(t *testing.T) {
 func TestServe_HealthAndGracefulShutdown(t *testing.T) {
 	cfg := config.Default()
 	cfg.Port = 0
+	cfg.DBPath = filepath.Join(t.TempDir(), "serve.db")
+
+	conn, err := db.Open(cfg.DBPath)
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := db.EnsureSeeded(context.Background(), conn); err != nil {
+		t.Fatalf("db.EnsureSeeded failed: %v", err)
+	}
 
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
@@ -149,7 +210,7 @@ func TestServe_HealthAndGracefulShutdown(t *testing.T) {
 
 	var stdout bytes.Buffer
 	srv := &http.Server{
-		Handler:           newMux(cfg),
+		Handler:           newMux(cfg, conn),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
