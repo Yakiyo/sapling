@@ -1,0 +1,27 @@
+# Compiled binaries & release artifacts
+/sapling
+/sapling.exe
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Local disposable SQLite databases
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Go workspace & coverage
+go.work
+go.work.sum
+coverage.out
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
