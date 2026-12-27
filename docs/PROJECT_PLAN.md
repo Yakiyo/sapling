@@ -1,7 +1,7 @@
 # Project Plan: Self-Contained SQL Injection Learning Platform (SEED Labs Compatible)
 
 > [!IMPORTANT]
-> **Status:** All sprints (1–11 and 8b) are implemented. The first GitHub Actions run, which tests the macOS and Linux ARM downloads, and the first release are still to come.
+> **Status:** All sprints (1–11 and 8b) are implemented. All five downloads pass the SEED tasks on their own systems. The first release is still to come.
 
 ### Companion Planning Artifacts
 - **[COMPATIBILITY_SPEC.md](./COMPATIBILITY_SPEC.md):** Drop-in SEED Labs 20.04 schema, baseline fixtures, HTTP route/parameter compatibility, and MySQL-vs-SQLite technical investigation.
@@ -418,7 +418,7 @@ Full specifications, exact payloads, and pass/fail criteria are maintained in:
 
 ## 12. Definition of Done (Complete Project)
 
-- [ ] *(Windows and Linux x64 verified; macOS and Linux ARM wait for the first GitHub Actions run)* Standalone `CGO_ENABLED=0` binaries for **Windows 11, Linux, and macOS** launch with zero external dependencies (no Go, Docker, Apache, PHP, or MySQL) and auto-seed the `credential` table.
+- [x] Standalone `CGO_ENABLED=0` binaries for **Windows 11, Linux, and macOS** launch with zero external dependencies (no Go, Docker, Apache, PHP, or MySQL) and auto-seed the `credential` table.
 - [x] All **7 original SEED Labs tasks** (`AT-1` through `AT-3.3`) pass verbatim—including `GET /unsafe_home.php` via browser and `curl`, `#` comments, `SHA1()`, and stacked-query rejection (Task 2.3).
 - [x] **SEED Task 4** (`AT-4`) can be completed in the browser: the starting query fails the checks and a correct prepared statement passes them.
 - [x] All **Secure Mode** counterparts (`SR-2.1` through `SR-3.3`) neutralize every SEED payload using parameterized queries, `bcrypt`, and authorization checks.
