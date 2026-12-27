@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/Yakiyo/sapling/internal/auth"
 	"github.com/Yakiyo/sapling/internal/config"
 	"github.com/Yakiyo/sapling/internal/model"
 	webassets "github.com/Yakiyo/sapling/web"
@@ -18,6 +19,7 @@ type Server struct {
 	cfg       config.Config
 	db        *sql.DB
 	version   string
+	sessions  *auth.Store
 	templates map[string]*template.Template
 	staticFS  fs.FS
 }
@@ -54,6 +56,7 @@ func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error)
 		cfg:       cfg,
 		db:        conn,
 		version:   version,
+		sessions:  auth.NewStore(auth.DefaultSessionTTL),
 		templates: templates,
 		staticFS:  staticFS,
 	}, nil
