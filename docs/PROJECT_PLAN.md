@@ -1,7 +1,7 @@
 # Project Plan: Self-Contained SQL Injection Learning Platform (SEED Labs Compatible)
 
 > [!IMPORTANT]
-> **Status:** Sprints 1–10 and 8b (SEED Task 4) are implemented. Sprint 11 (release packaging) remains.
+> **Status:** All sprints (1–11 and 8b) are implemented. The first GitHub Actions run, which tests the macOS and Linux ARM downloads, and the first release are still to come.
 
 ### Companion Planning Artifacts
 - **[COMPATIBILITY_SPEC.md](./COMPATIBILITY_SPEC.md):** Drop-in SEED Labs 20.04 schema, baseline fixtures, HTTP route/parameter compatibility, and MySQL-vs-SQLite technical investigation.
@@ -387,7 +387,7 @@ flowchart LR
   - Implement `tests/binary_e2e_test.go` (`//go:build e2e`) that builds the binary, copies it into an empty temp directory, launches it on an ephemeral localhost port, runs `BinE2E-1` through `BinE2E-3.3` + `BinE2E-RST` + `BinE2E-SAFE`, and shuts it down cleanly.
   - Add a simple release build script / GitHub Actions workflow matrix (`windows-latest`, `ubuntu-latest`, `macos-latest`) producing `sapling-windows-amd64.exe`, `sapling-linux-amd64`, `sapling-darwin-arm64`, and `sapling-darwin-amd64` with SHA-256 checksums.
   - Write `README.md` with zero-install binary instructions, `curl` examples, CLI flags, and safety warnings.
-- **Files:** `tests/binary_e2e_test.go`, `.github/workflows/release.yml` (optional/recommended), `README.md`.
+- **Files:** `tests/binary_e2e_test.go`, `scripts/release/main.go` (builds all downloads), `.github/workflows/release.yml` (tests every download on its own system; a `v*` tag prepares a draft release), `README.md`.
 - **Dependencies:** Sprint 10.
 - **Deliverables:** Verified, standalone binaries for Windows 11, Linux, and macOS + `README.md`.
 - **Acceptance Criteria:** A student on Windows 11, Linux, or macOS without Go or any DB server installed can download the binary, launch it, and pass all 7 SEED tasks.
@@ -418,13 +418,13 @@ Full specifications, exact payloads, and pass/fail criteria are maintained in:
 
 ## 12. Definition of Done (Complete Project)
 
-- [ ] Standalone `CGO_ENABLED=0` binaries for **Windows 11, Linux, and macOS** launch with zero external dependencies (no Go, Docker, Apache, PHP, or MySQL) and auto-seed the `credential` table.
-- [ ] All **7 original SEED Labs tasks** (`AT-1` through `AT-3.3`) pass verbatim—including `GET /unsafe_home.php` via browser and `curl`, `#` comments, `SHA1()`, and stacked-query rejection (Task 2.3).
-- [ ] **SEED Task 4** (`AT-4`) can be completed in the browser: the starting query fails the checks and a correct prepared statement passes them.
-- [ ] All **Secure Mode** counterparts (`SR-2.1` through `SR-3.3`) neutralize every SEED payload using parameterized queries, `bcrypt`, and authorization checks.
-- [ ] The **SQL Query Inspector** and **Learning Portal** clearly explain every exercise and code difference.
-- [ ] `go test -race ./...`, `go vet ./...`, and `go test -tags=e2e ./tests/...` pass 100% against disposable local databases.
-- [ ] Default bind is strictly `127.0.0.1`, `--secure-only` disables all vulnerable endpoints, and `README.md` documents setup and safety guidelines.
+- [ ] *(Windows and Linux x64 verified; macOS and Linux ARM wait for the first GitHub Actions run)* Standalone `CGO_ENABLED=0` binaries for **Windows 11, Linux, and macOS** launch with zero external dependencies (no Go, Docker, Apache, PHP, or MySQL) and auto-seed the `credential` table.
+- [x] All **7 original SEED Labs tasks** (`AT-1` through `AT-3.3`) pass verbatim—including `GET /unsafe_home.php` via browser and `curl`, `#` comments, `SHA1()`, and stacked-query rejection (Task 2.3).
+- [x] **SEED Task 4** (`AT-4`) can be completed in the browser: the starting query fails the checks and a correct prepared statement passes them.
+- [x] All **Secure Mode** counterparts (`SR-2.1` through `SR-3.3`) neutralize every SEED payload using parameterized queries, `bcrypt`, and authorization checks.
+- [x] The **SQL Query Inspector** and **Learning Portal** clearly explain every exercise and code difference.
+- [x] `go test -race ./...`, `go vet ./...`, and `go test -tags=e2e ./tests/...` pass 100% against disposable local databases.
+- [x] Default bind is strictly `127.0.0.1`, `--secure-only` disables all vulnerable endpoints, and `README.md` documents setup and safety guidelines.
 
 ---
 

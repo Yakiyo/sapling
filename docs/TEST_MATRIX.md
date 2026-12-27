@@ -43,7 +43,7 @@
 |---|---|---|---|---|
 | **Windows 11** | `amd64` | `sapling-windows-amd64.exe` | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0` | Launch in empty temp dir -> auto-seed -> `BinE2E-1` through `BinE2E-3.3` + `BinE2E-RST` + `BinE2E-SAFE` -> clean shutdown |
 | **Linux** | `amd64` | `sapling-linux-amd64` | `GOOS=linux GOARCH=amd64 CGO_ENABLED=0` | Launch in empty temp dir -> auto-seed -> `BinE2E-1` through `BinE2E-3.3` + `curl` check + `BinE2E-RST` + clean shutdown |
-| **Linux** | `arm64` | `sapling-linux-arm64` | `GOOS=linux GOARCH=arm64 CGO_ENABLED=0` | Build verification + smoke test (if arm64 runner available) |
+| **Linux** | `arm64` | `sapling-linux-arm64` | `GOOS=linux GOARCH=arm64 CGO_ENABLED=0` | Same checks as Linux `amd64`, on GitHub's `ubuntu-24.04-arm` runner |
 | **macOS** | `arm64` (Apple Silicon) | `sapling-darwin-arm64` | `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0` | Launch in empty temp dir -> auto-seed -> `BinE2E-1` through `BinE2E-3.3` + `curl` check + `BinE2E-RST` + clean shutdown |
 | **macOS** | `amd64` (Intel) | `sapling-darwin-amd64` | `GOOS=darwin GOARCH=amd64 CGO_ENABLED=0` | Launch in empty temp dir -> auto-seed -> `BinE2E-1` through `BinE2E-3.3` + `curl` check + `BinE2E-RST` + clean shutdown |
 
@@ -64,4 +64,4 @@
 
 **Accepted for a local lab:** no limit on login attempts, no HTTPS (so cookies lack the `Secure` flag), and both apps share one `credential` table, so an attack in the vulnerable app can change what the secure app shows.
 
-**Not checked:** known vulnerabilities in dependencies. Run `govulncheck ./...` before a release.
+**Dependencies:** the GitHub workflow runs `govulncheck` on every change, and a draft release is only created if it passes.

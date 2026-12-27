@@ -166,7 +166,7 @@ flowchart TD
 | **3. 7-Task SEED Acceptance Suite** | `internal/acceptance/seed_tasks_test.go` | Dedicated table-driven suite executing `AT-1` through `AT-3.3` end-to-end against an `httptest.NewServer` backed by a `t.TempDir()` SQLite DB. |
 | **4. Differential Regression Tests** | `internal/acceptance/regression_test.go` | Verifies every exploit payload (`AT-2.1`–`AT-3.3`) succeeds on Vulnerable endpoints and fails safely on Secure endpoints (`SR-2.1`–`SR-3.3`). |
 | **5. Reset & Fixture Verification** | `internal/db/seed_test.go` & `internal/web` | Mutates/deletes records via SQLi, triggers `go run . reset` and `POST /lab/reset`, verifies exact restoration of all 6 SEED fixtures. |
-| **6. Compiled Binary Black-Box Tests** | `tests/binary_e2e_test.go` (build-tagged `//go:build e2e`) | Compiles the actual OS binary (`CGO_ENABLED=0`), launches it in a temp working directory with `--port 0` (or ephemeral port) and `--db <tmp>/sapling.db`, executes `AT-1` through `AT-3.3` over real `127.0.0.1` TCP sockets, and verifies clean shutdown. |
+| **6. Compiled Binary Black-Box Tests** | `tests/binary_e2e_test.go` (build-tagged `//go:build e2e`) | Compiles the actual OS binary (`CGO_ENABLED=0`), copies it to an empty folder and launches it without arguments or `PATH` (`SAPLING_PORT=0`), executes `AT-1` through `AT-4` over real `127.0.0.1` TCP sockets, and verifies clean shutdown. |
 
 ---
 

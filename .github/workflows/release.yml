@@ -1,0 +1,95 @@
+# Tests every change, builds the downloads, and runs the SEED tasks against each
+# download on the system it is for. Pushing a tag such as v0.1.0 also prepares a
+# DRAFT release: nothing is public until someone presses Publish on GitHub.
+name: Build and verify
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./... && go vet -tags=e2e ./tests/...
+      - run: go test -race ./...
+
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go run ./scripts/release -version "$VERSION"
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sapling
+          path: dist/
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, file: sapling-windows-amd64.exe }
+          - { runner: ubuntu-latest, file: sapling-linux-amd64 }
+          - { runner: ubuntu-24.04-arm, file: sapling-linux-arm64 }
+          - { runner: macos-latest, file: sapling-darwin-arm64 }
+          - { runner: macos-15-intel, file: sapling-darwin-amd64 }
+    name: verify ${{ matrix.file }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: actions/download-artifact@v8
+        with:
+          name: sapling
+          path: dist
+      - run: go test -tags=e2e -count=1 -v ./tests/...
+        env:
+          SAPLING_BIN: ${{ github.workspace }}/dist/${{ matrix.file }}
+
+  draft-release:
+    if: github.ref_type == 'tag'
+    needs: [test, vulnerabilities, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sapling
+          path: dist
+      - run: cd dist && sha256sum --check SHA256SUMS
+      - run: gh release create "$TAG" dist/* --draft --verify-tag --generate-notes --title "Sapling $TAG"
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
