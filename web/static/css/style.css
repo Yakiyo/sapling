@@ -542,6 +542,59 @@ a.nav-link:focus-visible {
   background: var(--surface-subtle);
 }
 
+.btn-portal {
+  background: var(--portal);
+  color: #ffffff;
+}
+
+.btn-portal:hover {
+  background: #18573a;
+}
+
+/* SQL Console */
+.sql-input {
+  font-family: var(--font-mono) !important;
+  font-size: 0.92rem !important;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.chip {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--portal-bg);
+  border-color: var(--portal-border);
+  color: var(--portal);
+}
+
+.compat-note {
+  display: inline-block;
+  margin-left: 0.45rem;
+  font-size: 0.82rem;
+}
+
+.executed-line {
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+}
+
 .card-actions {
   margin-top: 0.85rem;
 }

@@ -41,7 +41,7 @@ type PageData struct {
 
 // NewServer constructs a Server using the embedded templates and static assets.
 func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error) {
-	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html"}
+	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html"}
 	templates, err := parsePageTemplates(webassets.Files, pages)
 	if err != nil {
 		return nil, err
@@ -81,6 +81,21 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleHome)
 	mux.HandleFunc("GET /health", s.handleHealth)
+	mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
+	mux.HandleFunc("POST /sql", s.handleSQLConsoleExec)
+
+	// Vulnerable SEED Labs drop-in routes + /vuln/* aliases (omitted in --secure-only mode).
+	// Intentionally NO CSRF middleware here so SEED curl/browser GET workflows work verbatim.
+	if s.cfg.VulnEnabled() {
+		mux.HandleFunc("GET /index.html", s.handleVulnLoginForm)
+		mux.HandleFunc("GET /vuln/login", s.handleVulnLoginForm)
+		mux.HandleFunc("GET /unsafe_home.php", s.handleVulnHome)
+		mux.HandleFunc("POST /unsafe_home.php", s.handleVulnHome)
+		mux.HandleFunc("GET /vuln/home", s.handleVulnHome)
+		mux.HandleFunc("POST /vuln/home", s.handleVulnHome)
+		mux.HandleFunc("GET /logout.php", s.handleVulnLogout)
+		mux.HandleFunc("POST /vuln/logout", s.handleVulnLogout)
+	}
 
 	// Secure Employee App routes (always enabled, including --secure-only).
 	requireSecure := func(h http.HandlerFunc) http.Handler {

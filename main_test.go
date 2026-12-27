@@ -130,6 +130,34 @@ func TestRun_SeedAndResetCommands(t *testing.T) {
 	}
 }
 
+func TestRun_SQLCommand_AT1(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	dbPath := filepath.Join(t.TempDir(), "sql.db")
+
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), []string{"sql", "--db", dbPath, "SELECT * FROM credential WHERE Name='Alice';"}, noEnv, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("sapling sql failed with code %d: %s", code, stderr.String())
+	}
+	out := stdout.String()
+	for _, want := range []string{"Alice", "EID5001", "20000", "(1 row(s))"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("sapling sql output missing %q: %s", want, out)
+		}
+	}
+
+	// Stacked query rejected with non-zero exit code.
+	stdout.Reset()
+	stderr.Reset()
+	code = run(context.Background(), []string{"sql", "--db", dbPath, "SELECT 1; DROP TABLE credential;"}, noEnv, &stdout, &stderr)
+	if code == 0 {
+		t.Fatalf("expected non-zero exit code for stacked query in sapling sql")
+	}
+	if !strings.Contains(stderr.String(), "multi-statement") {
+		t.Fatalf("expected multi-statement error, got %q", stderr.String())
+	}
+}
+
 func TestServe_HealthAndGracefulShutdown(t *testing.T) {
 	cfg := config.Default()
 	cfg.Port = 0

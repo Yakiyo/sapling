@@ -12,10 +12,12 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"github.com/Yakiyo/sapling/internal/config"
 	"github.com/Yakiyo/sapling/internal/db"
+	"github.com/Yakiyo/sapling/internal/vuln"
 	"github.com/Yakiyo/sapling/internal/web"
 )
 
@@ -43,8 +45,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case "reset":
 		return runReset(ctx, cmdArgs, getenv, stdout, stderr)
 	case "sql":
-		fmt.Fprintln(stderr, "error: 'sql' command is not yet implemented (scheduled for Sprint 6)")
-		return 1
+		return runSQL(ctx, cmdArgs, getenv, os.Stdin, stdout, stderr)
 	case "version":
 		printVersion(stdout)
 		return 0
@@ -171,6 +172,68 @@ func runReset(ctx context.Context, args []string, getenv func(string) string, st
 	return 0
 }
 
+func runSQL(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stdout, stderr io.Writer) int {
+	dbPath := config.DefaultDBPath
+	if getenv != nil {
+		if v := strings.TrimSpace(getenv("SAPLING_DB")); v != "" {
+			dbPath = v
+		}
+	}
+	fs := flag.NewFlagSet("sapling sql", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&dbPath, "db", dbPath, "Path to SQLite database file")
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+
+	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if query == "" && stdin != nil {
+		raw, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintf(stderr, "error: reading stdin: %v\n", err)
+			return 1
+		}
+		query = strings.TrimSpace(string(raw))
+	}
+	if query == "" {
+		fmt.Fprintln(stderr, "error: usage: sapling sql [--db path] \"SELECT * FROM credential WHERE Name='Alice';\"")
+		return 2
+	}
+
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to open database: %v\n", err)
+		return 1
+	}
+	defer func() { _ = conn.Close() }()
+
+	if _, err := db.EnsureSeeded(ctx, conn); err != nil {
+		fmt.Fprintf(stderr, "error: failed to initialize database: %v\n", err)
+		return 1
+	}
+
+	res, err := vuln.ExecuteConsoleQuery(ctx, conn, query)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+
+	if res.HasRows {
+		tw := tabwriter.NewWriter(stdout, 0, 2, 2, ' ', 0)
+		_, _ = fmt.Fprintln(tw, strings.Join(res.Columns, "\t"))
+		for _, row := range res.Rows {
+			_, _ = fmt.Fprintln(tw, strings.Join(row, "\t"))
+		}
+		_ = tw.Flush()
+		fmt.Fprintf(stdout, "(%d row(s))\n", len(res.Rows))
+		return 0
+	}
+
+	fmt.Fprintf(stdout, "OK (%d row(s) affected)\n", res.RowsAffected)
+	return 0
+}
+
 func loadDBPath(name string, args []string, getenv func(string) string, stderr io.Writer) (string, error) {
 	dbPath := config.DefaultDBPath
 	if getenv != nil {
@@ -246,7 +309,7 @@ Commands:
   serve     Start the local HTTP server (default when no command is given)
   seed      Initialize and seed the SQLite database (idempotent)
   reset     Reset the SQLite database to the 6 baseline SEED fixtures
-  sql       Run an interactive or one-shot SQL query (Sprint 6)
+  sql       Run a SQL query with MySQL compatibility (Task 1)
   version   Print version information
   help      Show this help message
 

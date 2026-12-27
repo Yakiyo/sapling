@@ -1,0 +1,90 @@
+{{define "content"}}
+<section class="dash-head">
+  <div>
+    <p class="eyebrow">Built-in SQL Console &middot; Task 1</p>
+    <h1>SQL Console</h1>
+    <p class="muted">
+      Run single SQL statements directly against the local SQLite database with MySQL&nbsp;8.0 compatibility (<code>SHOW TABLES</code>, <code>DESCRIBE credential</code>, <code>#</code> comments, <code>SHA1()</code>).
+    </p>
+  </div>
+  <div class="dash-actions">
+    <a class="btn btn-secondary" href="/">Back to Portal</a>
+  </div>
+</section>
+
+<section class="panel section">
+  <div class="preset-row" aria-label="Example Task 1 queries">
+    <span class="muted">Quick queries:</span>
+    <button type="button" class="chip" data-sql-preset="SHOW TABLES;">SHOW TABLES;</button>
+    <button type="button" class="chip" data-sql-preset="DESCRIBE credential;">DESCRIBE credential;</button>
+    <button type="button" class="chip" data-sql-preset="SELECT * FROM credential WHERE Name='Alice';">Task 1: Alice</button>
+    <button type="button" class="chip" data-sql-preset="SELECT ID, Name, EID, Salary FROM credential ORDER BY ID;">All Employees</button>
+  </div>
+
+  <form method="POST" action="/sql" class="form-stack" autocomplete="off">
+    <div class="field">
+      <label for="sql-query">SQL Query</label>
+      <textarea id="sql-query" name="query" rows="4" class="sql-input" placeholder="SELECT * FROM credential WHERE Name='Alice';">{{.Query}}</textarea>
+    </div>
+    <div class="dash-actions">
+      <button type="submit" class="btn btn-portal">Run Query</button>
+      <a class="btn btn-secondary" href="/sql">Clear</a>
+    </div>
+  </form>
+</section>
+
+{{if .Error}}
+<div class="alert alert-error" role="alert">
+  <strong>Query Error:</strong> {{.Error}}
+</div>
+{{end}}
+
+{{if .HasResult}}
+  {{if .CompatNotes}}
+  <div class="info-strip section">
+    <strong>Compatibility notes:</strong>
+    {{range .CompatNotes}}
+    <span class="compat-note">{{.}}</span>
+    {{end}}
+    <div class="executed-line">Executed SQL: <code>{{.ExecutedSQL}}</code></div>
+  </div>
+  {{end}}
+
+  <section class="section">
+    {{if .HasRows}}
+    <div class="section-head">
+      <h2 class="section-title">Results</h2>
+      <span class="muted">{{len .Rows}} row(s) returned</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            {{range .Columns}}
+            <th>{{.}}</th>
+            {{end}}
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            {{range .}}
+            <td>{{.}}</td>
+            {{end}}
+          </tr>
+          {{else}}
+          <tr>
+            <td colspan="{{len .Columns}}" class="muted">Query returned 0 rows.</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="alert alert-ok" role="status">
+      Statement executed successfully. Rows affected: <strong>{{.RowsAffected}}</strong>.
+    </div>
+    {{end}}
+  </section>
+{{end}}
+{{end}}

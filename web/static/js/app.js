@@ -20,6 +20,17 @@
       return;
     }
 
+    var presetBtn = event.target.closest("[data-sql-preset]");
+    if (presetBtn) {
+      var query = presetBtn.getAttribute("data-sql-preset");
+      var input = document.getElementById("sql-query");
+      if (input && query) {
+        input.value = query;
+        input.focus();
+      }
+      return;
+    }
+
     var confirmEl = event.target.closest("[data-confirm]");
     if (confirmEl) {
       var message = confirmEl.getAttribute("data-confirm");

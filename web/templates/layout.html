@@ -18,10 +18,10 @@
         <a href="/" class="nav-link{{if eq .ActiveNav "home"}} active{{end}}">Portal</a>
         <a href="/health" class="nav-link">Health</a>
         {{if .VulnEnabled}}
-        <span class="nav-link disabled" title="Available in Sprint 6">SEED Lab</span>
+        <a href="/index.html" class="nav-link{{if eq .ActiveNav "vuln"}} active active-vuln{{end}}">SEED Lab</a>
         {{end}}
         <a href="/secure/login" class="nav-link{{if eq .ActiveNav "secure"}} active active-secure{{end}}">Secure App</a>
-        <span class="nav-link disabled" title="Available in Sprint 6">SQL Console</span>
+        <a href="/sql" class="nav-link{{if eq .ActiveNav "sql"}} active{{end}}">SQL Console</a>
         <span class="nav-link disabled" title="Available in Sprint 9">Exercises</span>
       </nav>
     </div>
