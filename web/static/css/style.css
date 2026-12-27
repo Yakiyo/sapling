@@ -1072,3 +1072,60 @@ a.nav-link:focus-visible {
   background: rgba(255, 255, 255, 0.75);
   color: #1e3a8a;
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Exercise guides */
+.guide h2:not(:first-child) {
+  margin-top: 1.4rem;
+}
+
+.guide-steps {
+  margin: 0.5rem 0 0;
+  padding-left: 1.4rem;
+}
+
+.guide-steps li + li {
+  margin-top: 0.9rem;
+}
+
+.guide-steps p {
+  margin: 0 0 0.45rem;
+}
+
+.guide-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+}
+
+.guide-code-label {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.compare-head h3 {
+  margin: 0;
+  font-size: 1.04rem;
+}
+
+.guide-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}

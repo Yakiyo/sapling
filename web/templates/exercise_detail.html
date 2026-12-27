@@ -1,0 +1,95 @@
+{{define "steps"}}
+<ol class="guide-steps">
+  {{range .}}
+  <li>
+    <p>{{.Text}}</p>
+    {{if .Code}}
+    <div class="guide-code">
+      <span class="guide-code-label">{{.Label}}</span>
+      <pre class="sql-pre"><code>{{.Code}}</code></pre>
+      <button type="button" class="btn btn-secondary btn-sm" data-copy-code>Copy</button>
+    </div>
+    {{end}}
+  </li>
+  {{end}}
+</ol>
+{{end}}
+
+{{define "content"}}
+{{$ex := .Exercise}}
+<section class="dash-head">
+  <div>
+    <p class="eyebrow"><a href="/exercises">Exercises</a> &middot; {{$ex.Task}}</p>
+    <h1>{{$ex.Title}}</h1>
+  </div>
+  <div class="dash-actions">
+    {{if .Available}}
+    <a class="btn btn-portal" href="{{$ex.OpenURL}}" target="_blank" rel="noopener">{{$ex.OpenLabel}} (new tab)</a>
+    {{end}}
+  </div>
+</section>
+
+{{if not .Available}}
+<div class="alert alert-error" role="status">This exercise needs the vulnerable app, which is turned off. Restart Sapling without <code>--secure-only</code> to do it.</div>
+{{end}}
+
+<section class="panel section guide">
+  <h2>Goal</h2>
+  <p>{{$ex.Goal}}</p>
+
+  <h2>Steps</h2>
+  {{template "steps" $ex.Steps}}
+
+  {{range $ex.Hints}}
+  <details class="hint-box">
+    <summary>Show a hint</summary>
+    <p>{{.}}</p>
+  </details>
+  {{end}}
+
+  {{if $ex.Solution}}
+  <details class="hint-box">
+    <summary>Show solution</summary>
+    {{template "steps" $ex.Solution}}
+  </details>
+  {{end}}
+</section>
+
+<section class="panel section guide">
+  <h2>How to tell it worked</h2>
+  <ul>
+    {{range $ex.Checklist}}
+    <li>{{.}}</li>
+    {{end}}
+  </ul>
+</section>
+
+{{if $ex.Compare}}
+<section class="section">
+  <h2 class="section-title">Why it works, and what stops it</h2>
+  <p>{{$ex.Compare}}</p>
+  <div class="compare-grid">
+    <article class="compare-card compare-vuln">
+      <div class="compare-head">
+        <h3>Vulnerable</h3>
+        <code>{{$ex.Vulnerable.File}}</code>
+      </div>
+      <pre class="sql-pre"><code>{{$ex.Vulnerable.Code}}</code></pre>
+    </article>
+    <article class="compare-card compare-secure">
+      <div class="compare-head">
+        <h3>Secure</h3>
+        <code>{{$ex.Secure.File}}</code>
+      </div>
+      <pre class="sql-pre"><code>{{$ex.Secure.Code}}</code></pre>
+    </article>
+  </div>
+  <p class="muted">These are excerpts; some lines are left out. Try the same input in the <a href="/secure/login" target="_blank" rel="noopener">secure app</a>.</p>
+</section>
+{{end}}
+
+<nav class="guide-nav" aria-label="Other exercises">
+  <span>{{with .Prev}}<a href="/exercises/{{.Slug}}">&larr; {{.Task}}: {{.Title}}</a>{{end}}</span>
+  <span>{{with .Next}}<a href="/exercises/{{.Slug}}">{{.Task}}: {{.Title}} &rarr;</a>{{end}}</span>
+</nav>
+{{end}}

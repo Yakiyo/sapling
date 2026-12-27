@@ -1,0 +1,37 @@
+{{define "content"}}
+<section class="dash-head">
+  <div>
+    <h1>Exercises</h1>
+    <p class="muted">Work through the SEED tasks in order. Each guide has steps, hints, and a solution you can open when you need it.</p>
+  </div>
+</section>
+
+{{if .SecureOnly}}
+<div class="alert alert-error" role="status">Sapling is running with <code>--secure-only</code>. You can read the guides, but the attack pages are turned off.</div>
+{{end}}
+
+<section class="section">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Task</th>
+          <th>What you do</th>
+          <th><span class="visually-hidden">Guide</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Exercises}}
+        <tr>
+          <td class="nowrap"><strong>{{.Task}}</strong></td>
+          <td><strong>{{.Title}}</strong><br><span class="muted">{{.Summary}}</span></td>
+          <td class="nowrap"><a class="btn btn-secondary btn-sm" href="/exercises/{{.Slug}}" aria-label="Open guide for {{.Task}}: {{.Title}}">Open Guide</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<p class="muted">Finished, or want a clean start? <strong>Reset Lab DB</strong> at the top restores the original employee data and logs everyone out.</p>
+{{end}}

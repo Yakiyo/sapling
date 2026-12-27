@@ -25,7 +25,7 @@
         <a href="/sql" class="nav-link{{if eq .ActiveNav "sql"}} active{{end}}">SQL Console</a>
         {{end}}
         <a href="/exercises/query-logic" class="nav-link{{if eq .ActiveNav "logic"}} active{{end}}">Query Lab</a>
-        <span class="nav-link disabled" title="Available in Sprint 9">Exercises</span>
+        <a href="/exercises" class="nav-link{{if eq .ActiveNav "exercises"}} active{{end}}">Exercises</a>
         {{if .ResetCSRFToken}}
         <form method="POST" action="/lab/reset" class="inline-form">
           <input type="hidden" name="csrf_token" value="{{.ResetCSRFToken}}">

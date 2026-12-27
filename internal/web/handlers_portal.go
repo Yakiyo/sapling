@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/Yakiyo/sapling/internal/db"
+	"github.com/Yakiyo/sapling/internal/exercises"
 	"github.com/Yakiyo/sapling/internal/model"
 	"github.com/Yakiyo/sapling/internal/vuln"
 )
@@ -29,7 +30,8 @@ type QueryLogicPageData struct {
 // HomePageData extends PageData with optional portal notices.
 type HomePageData struct {
 	PageData
-	Notice string
+	Notice    string
+	Exercises []exercises.Exercise
 }
 
 // SQLConsolePageData powers sql_console.html for Task 1.
@@ -74,8 +76,9 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.render(w, http.StatusOK, "home.html", HomePageData{
-		PageData: base,
-		Notice:   notice,
+		PageData:  base,
+		Notice:    notice,
+		Exercises: exercises.All(),
 	})
 }
 

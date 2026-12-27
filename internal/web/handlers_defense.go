@@ -31,7 +31,7 @@ var defenseFields = []string{"bind1", "bind2"}
 
 func (s *Server) handleDefense(w http.ResponseWriter, r *http.Request) {
 	data := DefensePageData{
-		PageData: s.pageData(w, r, "Task 4: Prepared Statement", "portal", "defense"),
+		PageData: s.pageData(w, r, "Task 4: Prepared Statement", "portal", "exercises"),
 		Query:    vuln.DefenseStartQuery,
 	}
 	for i, field := range defenseFields {

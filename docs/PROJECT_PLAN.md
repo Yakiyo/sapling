@@ -1,7 +1,7 @@
 # Project Plan: Self-Contained SQL Injection Learning Platform (SEED Labs Compatible)
 
 > [!IMPORTANT]
-> **Status:** Sprints 1–8 and 8b (SEED Task 4) are implemented. Sprints 9–11 (learning portal, formal acceptance suite, release packaging) remain.
+> **Status:** Sprints 1–9 and 8b (SEED Task 4) are implemented. Sprints 10–11 (formal acceptance suite, release packaging) remain.
 
 ### Companion Planning Artifacts
 - **[COMPATIBILITY_SPEC.md](./COMPATIBILITY_SPEC.md):** Drop-in SEED Labs 20.04 schema, baseline fixtures, HTTP route/parameter compatibility, and MySQL-vs-SQLite technical investigation.
@@ -145,7 +145,7 @@ erDiagram
 | `GET /` | Portal | Landing page: lab status, links to SEED App, Secure App, SQL Console, and Exercises. |
 | `GET /health` | System | JSON health check (`status`, `db_ok`, `employee_count`, `vuln_enabled`); 503 `degraded` when the table is missing. |
 | `GET /sql` / `POST /sql` | Lab Tool | Built-in Web SQL Console (CSRF-protected, disabled by `--secure-only`) for **Task 1** (supports `SHOW TABLES`, `DESCRIBE credential`, `SELECT ...`). |
-| `GET /exercises`, `GET /exercises/{slug}` | Learning | Exercise catalog & detailed guides mapped to SEED Tasks 1, 2.1–2.3, 3.1–3.3, and Query Logic. |
+| `GET /exercises`, `GET /exercises/{slug}` | Learning | Exercise catalog & detailed guides mapped to SEED Tasks 1, 2.1–2.3, 3.1–3.3, 4, and Query Logic. Readable under `--secure-only`, without links to the disabled pages. |
 | `GET` / `POST /exercises/prepared-statement` | Learning | **Task 4:** fix-the-query exercise, checked against a throwaway in-memory database (CSRF-protected, disabled by `--secure-only`). |
 | `POST /lab/reset` | Lab Control | Transactional DB reset restoring all 6 baseline SEED fixtures + clearing sessions. |
 | `GET /index.html`, `GET /vuln/login` | Vulnerable | Login page (`username`, `Password`). |
@@ -364,7 +364,7 @@ flowchart LR
 - **Dependencies:** Sprint 8.
 - **Deliverables:** Complete self-guided learning portal aligned with the SEED assignment PDF.
 - **Acceptance Criteria:** All 7 SEED tasks + Query Logic guide render cleanly; every documented payload works verbatim against live endpoints.
-- **Testing:** Catalog route tests verifying all slugs return `200 OK` and unknown slugs return `404`.
+- **Testing:** Catalog route tests verifying all slugs return `200 OK` and unknown slugs return `404`; every payload is taken from the catalog and run against the live endpoints; every code snippet is compared with the source file it names.
 - **Challenges:** Keeping guide snippets in sync with `internal/vuln` and `internal/secure`.
 
 ### Sprint 10: Formal Acceptance Suite, Regression Tests & Security Audit

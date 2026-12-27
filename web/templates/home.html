@@ -9,6 +9,7 @@
     <p class="lead">
       Sapling pairs a SEED Labs 20.04-compatible vulnerable employee app with a side-by-side hardened counterpart, live SQL query tracing, and an embedded SQLite engine tuned for MySQL&nbsp;8.0 exercise compatibility.
     </p>
+    <p><a class="btn btn-portal" href="/exercises">Start the Exercises</a></p>
   </div>
   <div class="status-panel" aria-label="Lab status">
     <div class="status-header">
@@ -129,58 +130,18 @@
           <th>Task</th>
           <th>Objective</th>
           <th>Primary Route</th>
-          <th>Sprint</th>
+          <th>Guide</th>
         </tr>
       </thead>
       <tbody>
+        {{range .Exercises}}
         <tr>
-          <td><strong>Task 1</strong></td>
-          <td>Retrieve Alice&rsquo;s complete record via SQL</td>
-          <td><code>sapling sql</code> / <code>/sql</code></td>
-          <td>Sprint 6</td>
+          <td class="nowrap"><strong>{{.Task}}</strong></td>
+          <td>{{.Title}}</td>
+          <td><code>{{.Route}}</code></td>
+          <td class="nowrap"><a href="/exercises/{{.Slug}}" aria-label="Open guide for {{.Task}}">Open guide</a></td>
         </tr>
-        <tr>
-          <td><strong>Task 2.1</strong></td>
-          <td>Web-based Admin login bypass (<code>Admin'#</code>)</td>
-          <td><code>GET /unsafe_home.php</code></td>
-          <td>Sprint 6</td>
-        </tr>
-        <tr>
-          <td><strong>Task 2.2</strong></td>
-          <td>Command-line login bypass with <code>curl</code></td>
-          <td><code>GET /unsafe_home.php</code></td>
-          <td>Sprint 6</td>
-        </tr>
-        <tr>
-          <td><strong>Task 2.3</strong></td>
-          <td>Verify stacked SQL queries are rejected</td>
-          <td><code>/unsafe_home.php</code></td>
-          <td>Sprint 6</td>
-        </tr>
-        <tr>
-          <td><strong>Task 3.1</strong></td>
-          <td>Modify Alice&rsquo;s own salary via <code>UPDATE</code> SQLi</td>
-          <td><code>/unsafe_edit_backend.php</code></td>
-          <td>Sprint 7</td>
-        </tr>
-        <tr>
-          <td><strong>Task 3.2</strong></td>
-          <td>Modify Boby&rsquo;s salary to <code>1</code> while logged in as Alice</td>
-          <td><code>/unsafe_edit_backend.php</code></td>
-          <td>Sprint 7</td>
-        </tr>
-        <tr>
-          <td><strong>Task 3.3</strong></td>
-          <td>Overwrite Boby&rsquo;s password (<code>SHA1</code>) and sign in as Boby</td>
-          <td><code>/unsafe_edit_backend.php</code></td>
-          <td>Sprint 7</td>
-        </tr>
-        <tr>
-          <td><strong>Task 4</strong></td>
-          <td>Fix the login query with a prepared statement</td>
-          <td><code>/exercises/prepared-statement</code></td>
-          <td>Sprint 8b</td>
-        </tr>
+        {{end}}
       </tbody>
     </table>
   </div>

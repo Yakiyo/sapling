@@ -20,6 +20,30 @@
       return;
     }
 
+    var codeBtn = event.target.closest("[data-copy-code]");
+    if (codeBtn) {
+      var code = codeBtn.parentNode.querySelector("code");
+      var say = function (label) {
+        codeBtn.textContent = label;
+        window.setTimeout(function () {
+          codeBtn.textContent = "Copy";
+        }, 2000);
+      };
+      // Some browsers refuse clipboard access, so select the text instead.
+      var selectCode = function () {
+        window.getSelection().selectAllChildren(code);
+        say("Press Ctrl+C");
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code.textContent).then(function () {
+          say("Copied");
+        }, selectCode);
+      } else {
+        selectCode();
+      }
+      return;
+    }
+
     var presetBtn = event.target.closest("[data-sql-preset]");
     if (presetBtn) {
       var query = presetBtn.getAttribute("data-sql-preset");

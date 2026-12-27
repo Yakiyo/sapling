@@ -43,7 +43,7 @@ type PageData struct {
 
 // NewServer constructs a Server using the embedded templates and static assets.
 func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error) {
-	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html", "query_logic.html", "prepared_statement.html"}
+	pages := []string{"home.html", "login.html", "home_dashboard.html", "profile_edit.html", "sql_console.html", "query_logic.html", "prepared_statement.html", "exercises_list.html", "exercise_detail.html"}
 	templates, err := parsePageTemplates(webassets.Files, pages)
 	if err != nil {
 		return nil, err
@@ -115,6 +115,8 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleHome)
 	mux.HandleFunc("GET /health", s.handleHealth)
+	mux.HandleFunc("GET /exercises", s.handleExercises)
+	mux.HandleFunc("GET /exercises/{slug}", s.handleExercise)
 	mux.HandleFunc("GET /exercises/query-logic", s.handleQueryLogic)
 	mux.HandleFunc("POST /exercises/query-logic", s.handleQueryLogic)
 	mux.Handle("POST /lab/reset", auth.ProtectCSRF(http.HandlerFunc(s.handleLabReset)))
