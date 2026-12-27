@@ -1,0 +1,67 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} — Sapling</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="mode-{{.Mode}}">
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-text">Sapling</span>
+        <span class="brand-tag">SEED Labs 20.04</span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="/" class="nav-link{{if eq .ActiveNav "home"}} active{{end}}">Portal</a>
+        <a href="/health" class="nav-link">Health</a>
+        {{if .VulnEnabled}}
+        <span class="nav-link disabled" title="Available in Sprint 6">SEED Lab</span>
+        {{end}}
+        <span class="nav-link disabled" title="Available in Sprint 5">Secure App</span>
+        <span class="nav-link disabled" title="Available in Sprint 6">SQL Console</span>
+        <span class="nav-link disabled" title="Available in Sprint 9">Exercises</span>
+      </nav>
+    </div>
+  </header>
+
+  {{if eq .Mode "vuln"}}
+  <div class="mode-banner mode-banner-vuln" role="status">
+    <div class="container">
+      <strong>VULNERABLE MODE (Educational Localhost Only)</strong>
+      <span>This section intentionally reproduces SEED Labs SQL injection vulnerabilities against fictional data.</span>
+    </div>
+  </div>
+  {{else if eq .Mode "secure"}}
+  <div class="mode-banner mode-banner-secure" role="status">
+    <div class="container">
+      <strong>SECURE MODE (Hardened Reference)</strong>
+      <span>Uses parameterized SQL queries, salted bcrypt password hashing, strict validation, and session-bound authorization.</span>
+    </div>
+  </div>
+  {{else}}
+  <div class="mode-banner mode-banner-portal" role="status">
+    <div class="container">
+      <strong>LOCAL LAB PORTAL</strong>
+      <span>Bound strictly to loopback (<code>{{.BindAddr}}</code>){{if .SecureOnly}} &middot; <strong>--secure-only</strong> active (vulnerable routes disabled){{end}}.</span>
+    </div>
+  </div>
+  {{end}}
+
+  <main class="container main-content">
+    {{template "content" .}}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Sapling {{.Version}} &middot; Self-contained SQL Injection learning workbench (SEED Labs compatible).</span>
+      <span>Educational use only &middot; Exclusively fictional employee records.</span>
+    </div>
+  </footer>
+
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>
+{{end}}

@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,6 +16,7 @@ import (
 
 	"github.com/Yakiyo/sapling/internal/config"
 	"github.com/Yakiyo/sapling/internal/db"
+	"github.com/Yakiyo/sapling/internal/web"
 )
 
 var (
@@ -25,13 +24,6 @@ var (
 	commit  = "none"
 	date    = "unknown"
 )
-
-type healthResponse struct {
-	Status        string `json:"status"`
-	DBOK          bool   `json:"db_ok"`
-	EmployeeCount int    `json:"employee_count"`
-	VulnEnabled   bool   `json:"vuln_enabled"`
-}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -108,6 +100,12 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 		fmt.Fprintf(stdout, "Initialized and seeded baseline SEED fixtures into %s\n", cfg.DBPath)
 	}
 
+	webSrv, err := web.NewServer(cfg, conn, version)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: failed to initialize web server: %v\n", err)
+		return 1
+	}
+
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		fmt.Fprintf(stderr, "error: failed to listen on %s: %v\n", cfg.Addr(), err)
@@ -115,7 +113,7 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 	}
 
 	srv := &http.Server{
-		Handler:           newMux(cfg, conn),
+		Handler:           webSrv.Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -228,22 +226,6 @@ func serve(ctx context.Context, ln net.Listener, srv *http.Server, cfg config.Co
 		}
 		return <-errCh
 	}
-}
-
-func newMux(cfg config.Config, conn *sql.DB) *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		dbOK, count := db.Health(r.Context(), conn)
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		resp := healthResponse{
-			Status:        "ok",
-			DBOK:          dbOK,
-			EmployeeCount: count,
-			VulnEnabled:   cfg.VulnEnabled(),
-		}
-		_ = json.NewEncoder(w).Encode(resp)
-	})
-	return mux
 }
 
 func printVersion(w io.Writer) {

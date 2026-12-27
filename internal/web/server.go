@@ -1,0 +1,120 @@
+package web
+
+import (
+	"bytes"
+	"database/sql"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net/http"
+
+	"github.com/Yakiyo/sapling/internal/config"
+	"github.com/Yakiyo/sapling/internal/model"
+	webassets "github.com/Yakiyo/sapling/web"
+)
+
+// Server wires HTTP routes, embedded templates, static assets, and database access.
+type Server struct {
+	cfg       config.Config
+	db        *sql.DB
+	version   string
+	templates map[string]*template.Template
+	staticFS  fs.FS
+}
+
+// PageData holds shared layout fields passed into every rendered HTML page.
+type PageData struct {
+	Title         string
+	Mode          string // "portal", "vuln", or "secure"
+	ActiveNav     string
+	Version       string
+	BindAddr      string
+	VulnEnabled   bool
+	SecureOnly    bool
+	DBOK          bool
+	EmployeeCount int
+	SQLiteVersion string
+	Trace         *model.QueryTrace
+}
+
+// NewServer constructs a Server using the embedded templates and static assets.
+func NewServer(cfg config.Config, conn *sql.DB, version string) (*Server, error) {
+	pages := []string{"home.html"}
+	templates, err := parsePageTemplates(webassets.Files, pages)
+	if err != nil {
+		return nil, err
+	}
+
+	staticFS, err := fs.Sub(webassets.Files, "static")
+	if err != nil {
+		return nil, fmt.Errorf("sub static fs: %w", err)
+	}
+
+	return &Server{
+		cfg:       cfg,
+		db:        conn,
+		version:   version,
+		templates: templates,
+		staticFS:  staticFS,
+	}, nil
+}
+
+// parsePageTemplates parses layout.html freshly for every page template so each
+// page's {{define "content"}} block stays strictly isolated with no collisions.
+func parsePageTemplates(files fs.FS, pages []string) (map[string]*template.Template, error) {
+	out := make(map[string]*template.Template, len(pages))
+	for _, page := range pages {
+		tmpl, err := template.New("layout.html").ParseFS(files, "templates/layout.html", "templates/"+page)
+		if err != nil {
+			return nil, fmt.Errorf("parse template %q: %w", page, err)
+		}
+		out[page] = tmpl
+	}
+	return out, nil
+}
+
+// Routes returns the configured HTTP handler for the Sapling server.
+func (s *Server) Routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /health", s.handleHealth)
+
+	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(s.staticFS)))
+	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		fileServer.ServeHTTP(w, r)
+	}))
+
+	return mux
+}
+
+func (s *Server) basePageData(title, mode, activeNav string) PageData {
+	return PageData{
+		Title:       title,
+		Mode:        mode,
+		ActiveNav:   activeNav,
+		Version:     s.version,
+		BindAddr:    s.cfg.Addr(),
+		VulnEnabled: s.cfg.VulnEnabled(),
+		SecureOnly:  s.cfg.SecureOnly,
+	}
+}
+
+func (s *Server) render(w http.ResponseWriter, status int, page string, data any) {
+	tmpl, ok := s.templates[page]
+	if !ok {
+		http.Error(w, "template not found", http.StatusInternalServerError)
+		return
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "layout", data); err != nil {
+		http.Error(w, "failed to render page", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_, _ = buf.WriteTo(w)
+}

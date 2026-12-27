@@ -3,10 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,6 +12,7 @@ import (
 
 	"github.com/Yakiyo/sapling/internal/config"
 	"github.com/Yakiyo/sapling/internal/db"
+	"github.com/Yakiyo/sapling/internal/web"
 )
 
 func TestResolveCommand(t *testing.T) {
@@ -131,61 +130,6 @@ func TestRun_SeedAndResetCommands(t *testing.T) {
 	}
 }
 
-func TestHealthEndpoint(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "health.db")
-	conn, err := db.Open(dbPath)
-	if err != nil {
-		t.Fatalf("db.Open failed: %v", err)
-	}
-	defer func() { _ = conn.Close() }()
-	if _, err := db.Seed(context.Background(), conn); err != nil {
-		t.Fatalf("db.Seed failed: %v", err)
-	}
-
-	cases := []struct {
-		name       string
-		secureOnly bool
-		wantVuln   bool
-	}{
-		{"default mode", false, true},
-		{"secure-only mode", true, false},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := config.Default()
-			cfg.SecureOnly = tc.secureOnly
-
-			req := httptest.NewRequest(http.MethodGet, "/health", nil)
-			rec := httptest.NewRecorder()
-			newMux(cfg, conn).ServeHTTP(rec, req)
-
-			if rec.Code != http.StatusOK {
-				t.Fatalf("expected 200 OK, got %d", rec.Code)
-			}
-			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
-				t.Fatalf("expected application/json Content-Type, got %q", ct)
-			}
-			var got healthResponse
-			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-				t.Fatalf("failed to decode JSON: %v", err)
-			}
-			if got.Status != "ok" {
-				t.Errorf("expected status ok, got %q", got.Status)
-			}
-			if !got.DBOK {
-				t.Errorf("expected db_ok=true")
-			}
-			if got.EmployeeCount != 6 {
-				t.Errorf("expected employee_count=6, got %d", got.EmployeeCount)
-			}
-			if got.VulnEnabled != tc.wantVuln {
-				t.Errorf("expected vuln_enabled=%v, got %v", tc.wantVuln, got.VulnEnabled)
-			}
-		})
-	}
-}
-
 func TestServe_HealthAndGracefulShutdown(t *testing.T) {
 	cfg := config.Default()
 	cfg.Port = 0
@@ -200,6 +144,11 @@ func TestServe_HealthAndGracefulShutdown(t *testing.T) {
 		t.Fatalf("db.EnsureSeeded failed: %v", err)
 	}
 
+	webSrv, err := web.NewServer(cfg, conn, version)
+	if err != nil {
+		t.Fatalf("web.NewServer failed: %v", err)
+	}
+
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		t.Fatalf("listen failed: %v", err)
@@ -210,7 +159,7 @@ func TestServe_HealthAndGracefulShutdown(t *testing.T) {
 
 	var stdout bytes.Buffer
 	srv := &http.Server{
-		Handler:           newMux(cfg, conn),
+		Handler:           webSrv.Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

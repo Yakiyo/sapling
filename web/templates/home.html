@@ -1,0 +1,146 @@
+{{define "content"}}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Self-Contained SQL Injection Lab</p>
+    <h1>Practice all 7 SEED Labs SQL Injection tasks locally — no Docker, PHP, or MySQL.</h1>
+    <p class="lead">
+      Sapling pairs a SEED Labs 20.04-compatible vulnerable employee app with a side-by-side hardened counterpart, live SQL query tracing, and an embedded SQLite engine tuned for MySQL&nbsp;8.0 exercise compatibility.
+    </p>
+  </div>
+  <div class="status-panel" aria-label="Lab status">
+    <div class="status-header">
+      <h2>Lab Status</h2>
+      {{if .DBOK}}
+      <span class="pill pill-ok">DB Ready</span>
+      {{else}}
+      <span class="pill pill-warn">DB Unavailable</span>
+      {{end}}
+    </div>
+    <dl class="status-grid">
+      <div>
+        <dt>Employees</dt>
+        <dd>{{.EmployeeCount}}</dd>
+      </div>
+      <div>
+        <dt>SQLite Engine</dt>
+        <dd><code>{{if .SQLiteVersion}}{{.SQLiteVersion}}{{else}}—{{end}}</code></dd>
+      </div>
+      <div>
+        <dt>Mode</dt>
+        <dd>{{if .SecureOnly}}Secure Only{{else}}Vuln + Secure{{end}}</dd>
+      </div>
+      <div>
+        <dt>Bind Address</dt>
+        <dd><code>{{.BindAddr}}</code></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">Lab Environments</h2>
+  <div class="card-grid">
+    <article class="card card-vuln">
+      <div class="card-head">
+        <h3>SEED Labs App (Vulnerable)</h3>
+        {{if .VulnEnabled}}
+        <span class="badge badge-vuln">Sprint 6–7</span>
+        {{else}}
+        <span class="badge badge-muted">Disabled</span>
+        {{end}}
+      </div>
+      <p>Drop-in compatible routes (<code>/unsafe_home.php</code>, <code>/unsafe_edit_backend.php</code>) preserving <code>#</code> comments, <code>SHA1()</code>, and single-statement enforcement.</p>
+      {{if not .VulnEnabled}}
+      <p class="card-note">Disabled because Sapling was launched with <code>--secure-only</code>.</p>
+      {{end}}
+    </article>
+
+    <article class="card card-secure">
+      <div class="card-head">
+        <h3>Employee App (Secure)</h3>
+        <span class="badge badge-secure">Sprint 5</span>
+      </div>
+      <p>Identical user workflows hardened with parameterized queries, salted <code>bcrypt</code> hashes, allowlisted updates, and strict authorization checks.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h3>Built-in SQL Console</h3>
+        <span class="badge badge-neutral">Sprint 6</span>
+      </div>
+      <p>Run Task 1 queries like <code>SELECT * FROM credential WHERE Name='Alice';</code>, <code>SHOW TABLES</code>, and <code>DESCRIBE credential</code> right inside Sapling.</p>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h3>Exercise Guides &amp; Inspector</h3>
+        <span class="badge badge-neutral">Sprint 8–9</span>
+      </div>
+      <p>Step-by-step walkthroughs mapped 1-to-1 to SEED Tasks 1, 2.1–2.3, and 3.1–3.3 with collapsible hints and vulnerable-vs-secure SQL diffs.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">SEED Labs 20.04 Task Map</h2>
+    <span class="muted">6 baseline employees loaded from embedded SQLite</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Task</th>
+          <th>Objective</th>
+          <th>Primary Route</th>
+          <th>Sprint</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Task 1</strong></td>
+          <td>Retrieve Alice&rsquo;s complete record via SQL</td>
+          <td><code>sapling sql</code> / <code>/sql</code></td>
+          <td>Sprint 6</td>
+        </tr>
+        <tr>
+          <td><strong>Task 2.1</strong></td>
+          <td>Web-based Admin login bypass (<code>Admin'#</code>)</td>
+          <td><code>GET /unsafe_home.php</code></td>
+          <td>Sprint 6</td>
+        </tr>
+        <tr>
+          <td><strong>Task 2.2</strong></td>
+          <td>Command-line login bypass with <code>curl</code></td>
+          <td><code>GET /unsafe_home.php</code></td>
+          <td>Sprint 6</td>
+        </tr>
+        <tr>
+          <td><strong>Task 2.3</strong></td>
+          <td>Verify stacked SQL queries are rejected</td>
+          <td><code>/unsafe_home.php</code></td>
+          <td>Sprint 6</td>
+        </tr>
+        <tr>
+          <td><strong>Task 3.1</strong></td>
+          <td>Modify Alice&rsquo;s own salary via <code>UPDATE</code> SQLi</td>
+          <td><code>/unsafe_edit_backend.php</code></td>
+          <td>Sprint 7</td>
+        </tr>
+        <tr>
+          <td><strong>Task 3.2</strong></td>
+          <td>Modify Boby&rsquo;s salary to <code>1</code> while logged in as Alice</td>
+          <td><code>/unsafe_edit_backend.php</code></td>
+          <td>Sprint 7</td>
+        </tr>
+        <tr>
+          <td><strong>Task 3.3</strong></td>
+          <td>Overwrite Boby&rsquo;s password (<code>SHA1</code>) and sign in as Boby</td>
+          <td><code>/unsafe_edit_backend.php</code></td>
+          <td>Sprint 7</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
