@@ -37,7 +37,7 @@ To preserve verbatim compatibility with Task 1 (`SELECT * FROM credential WHERE 
 | `ID` | `INTEGER PRIMARY KEY AUTOINCREMENT` | Unique numeric row ID (used in `WHERE ID=$id`) |
 | `Name` | `TEXT UNIQUE NOT NULL COLLATE NOCASE` | Employee username / login name (`Admin`, `Alice`, `Boby`, etc.); `COLLATE NOCASE` matches MySQL default case-insensitive comparison |
 | `EID` | `TEXT UNIQUE NOT NULL COLLATE NOCASE` | Employee ID (`EID5000`, `EID5001`, etc.) |
-| `Salary` | `INTEGER NOT NULL` | Annual salary (target of Tasks 3.1 & 3.2) |
+| `Salary` | `INTEGER NOT NULL CHECK (typeof(Salary) = 'integer')` | Annual salary (target of Tasks 3.1 & 3.2); the check rejects text such as `'abc'`, matching MySQL 8.0 strict mode |
 | `birth` | `TEXT NOT NULL` | Birth date (`M/DD/YYYY` or `YYYY-MM-DD`) |
 | `ssn` | `TEXT NOT NULL` | Fictional Social Security Number |
 | `PhoneNumber` | `TEXT NOT NULL` | Fictional phone number |
