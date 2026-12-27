@@ -22,8 +22,17 @@ func TestSQLConsole_AT1(t *testing.T) {
 		t.Fatalf("GET /sql failed: code=%d", getRec.Code)
 	}
 
+	// POST /sql without a CSRF token (as another website would send) is refused.
+	if rec := postForm(handler, "/sql", url.Values{"query": {"DROP TABLE credential"}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("POST /sql without CSRF token returned %d, want 403", rec.Code)
+	}
+	csrfCookie, token := getCSRFTokenFromCookie(t, handler, "/sql")
+	if !strings.Contains(getRec.Body.String(), `name="csrf_token"`) {
+		t.Error("SQL console form is missing its CSRF field")
+	}
+
 	// POST /sql executes Task 1 query.
-	rec := postForm(handler, "/sql", url.Values{"query": {"SELECT * FROM credential WHERE Name='Alice';"}})
+	rec := postForm(handler, "/sql", url.Values{"query": {"SELECT * FROM credential WHERE Name='Alice';"}, "csrf_token": {token}}, csrfCookie)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /sql returned %d, want 200", rec.Code)
 	}
@@ -35,7 +44,7 @@ func TestSQLConsole_AT1(t *testing.T) {
 	}
 
 	// POST /sql blocks stacked query (Task 2.3).
-	stackRec := postForm(handler, "/sql", url.Values{"query": {"SELECT 1; UPDATE credential SET Salary=99999 WHERE Name='Alice';"}})
+	stackRec := postForm(handler, "/sql", url.Values{"query": {"SELECT 1; UPDATE credential SET Salary=99999 WHERE Name='Alice';"}, "csrf_token": {token}}, csrfCookie)
 	if stackRec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for stacked query on /sql, got %d", stackRec.Code)
 	}

@@ -80,7 +80,7 @@ func ValidateSessionCSRFToken(sess Session, submitted string) bool {
 }
 
 // ProtectCSRF wraps a handler to enforce ValidateCSRFRequest on non-safe methods.
-// Apply this ONLY to /secure/* and /lab/reset — never to /unsafe_*.php or /vuln/*
+// Apply this ONLY to /secure/*, /sql, and /lab/reset — never to /unsafe_*.php or /vuln/*
 // so SEED Labs curl/browser compatibility remains intact.
 func ProtectCSRF(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

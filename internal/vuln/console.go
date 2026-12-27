@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/Yakiyo/sapling/internal/db"
@@ -53,6 +54,12 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 		prepared = translated
 	}
 	trace.ExecutedSQL = prepared
+
+	if err := checkConsoleStatement(prepared); err != nil {
+		trace.Blocked = true
+		trace.Error = err.Error()
+		return ConsoleResult{Trace: trace}, err
+	}
 
 	// Dispatch row-returning queries via QueryContext and write/DDL via ExecContext.
 	if returnsRows(prepared) {
@@ -114,41 +121,68 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 	}, nil
 }
 
-func returnsRows(q string) bool {
-	s := strings.TrimSpace(q)
-	// Strip leading SQL line/block comments before inspecting the first keyword.
-	for {
-		switch {
-		case strings.HasPrefix(s, "--"):
-			if idx := strings.IndexByte(s, '\n'); idx >= 0 {
-				s = strings.TrimSpace(s[idx+1:])
-				continue
-			}
-			return false
-		case strings.HasPrefix(s, "/*"):
-			if idx := strings.Index(s, "*/"); idx >= 0 {
-				s = strings.TrimSpace(s[idx+2:])
-				continue
-			}
-			return false
+// ErrConsoleStatement is returned for statements that reach outside the lab
+// database or would leave the shared connection in an unusable state.
+var ErrConsoleStatement = errors.New("this statement is disabled in the SQL console")
+
+var inspectPragmaRe = regexp.MustCompile(`(?i)^PRAGMA\s+(?:table_info|table_xinfo|table_list|index_list|index_info|foreign_key_list)\s*(?:\(|;|$)`)
+
+// checkConsoleStatement blocks file access (ATTACH, VACUUM INTO), transaction
+// control, and PRAGMAs other than schema inspection. SELECT, INSERT, UPDATE,
+// DELETE, and DDL stay available because a lab reset can undo them.
+func checkConsoleStatement(q string) error {
+	stmt := skipLeadingTrivia(q)
+	switch kw := leadingKeyword(stmt); kw {
+	case "ATTACH", "DETACH", "VACUUM",
+		"BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE":
+		return fmt.Errorf("%w: %s", ErrConsoleStatement, kw)
+	case "PRAGMA":
+		if !inspectPragmaRe.MatchString(stmt) {
+			return fmt.Errorf("%w: only schema PRAGMAs such as table_info are allowed", ErrConsoleStatement)
 		}
-		break
 	}
-	upper := strings.ToUpper(s)
-	for _, kw := range []string{"SELECT", "PRAGMA", "WITH", "EXPLAIN", "VALUES"} {
-		if strings.HasPrefix(upper, kw) {
-			if len(upper) == len(kw) || isSep(upper[len(kw)]) {
-				return true
-			}
-		}
+	return nil
+}
+
+func returnsRows(q string) bool {
+	switch leadingKeyword(skipLeadingTrivia(q)) {
+	case "SELECT", "PRAGMA", "WITH", "EXPLAIN", "VALUES":
+		return true
 	}
 	return false
 }
 
-func isSep(b byte) bool {
-	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '(' || b == ';'
+// skipLeadingTrivia drops everything SQLite ignores before a statement:
+// whitespace, byte order marks, empty statements, and comments.
+func skipLeadingTrivia(s string) string {
+	for {
+		s = strings.TrimLeft(s, " \t\n\f\r;\ufeff")
+		var end string
+		switch {
+		case strings.HasPrefix(s, "--"):
+			end = "\n"
+		case strings.HasPrefix(s, "/*"):
+			end = "*/"
+		default:
+			return s
+		}
+		_, rest, found := strings.Cut(s[2:], end)
+		if !found {
+			return ""
+		}
+		s = rest
+	}
 }
 
+func leadingKeyword(s string) string {
+	end := strings.IndexFunc(s, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	})
+	if end < 0 {
+		end = len(s)
+	}
+	return strings.ToUpper(s[:end])
+}
 func formatSQLValue(v any) string {
 	switch val := v.(type) {
 	case nil:

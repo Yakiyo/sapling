@@ -22,6 +22,7 @@
   </div>
 
   <form method="POST" action="/sql" class="form-stack" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{.ResetCSRFToken}}">
     <div class="field">
       <label for="sql-query">SQL Query</label>
       <textarea id="sql-query" name="query" rows="4" class="sql-input" placeholder="SELECT * FROM credential WHERE Name='Alice';">{{.Query}}</textarea>

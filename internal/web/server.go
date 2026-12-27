@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"net"
 	"net/http"
 
 	"github.com/Yakiyo/sapling/internal/auth"
@@ -88,13 +89,34 @@ func parsePageTemplates(files fs.FS, pages []string) (map[string]*template.Templ
 	return out, nil
 }
 
-// Routes returns the configured HTTP handler for the Sapling server.
+// Handler returns Routes guarded against DNS rebinding: a website that points
+// its own domain at 127.0.0.1 still sends that domain in the Host header.
+// The guard is off when the operator opted in to non-loopback access.
+func (s *Server) Handler() http.Handler {
+	routes := s.Routes()
+	if s.cfg.AllowNonLocalhost {
+		return routes
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if !config.IsLoopbackHost(host) {
+			http.Error(w, "Forbidden: open Sapling at http://127.0.0.1 or http://localhost", http.StatusForbidden)
+			return
+		}
+		routes.ServeHTTP(w, r)
+	})
+}
+
+// Routes returns the configured HTTP routes for the Sapling server.
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleHome)
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /sql", s.handleSQLConsoleForm)
-	mux.HandleFunc("POST /sql", s.handleSQLConsoleExec)
+	mux.Handle("POST /sql", auth.ProtectCSRF(http.HandlerFunc(s.handleSQLConsoleExec)))
 	mux.HandleFunc("GET /exercises/query-logic", s.handleQueryLogic)
 	mux.HandleFunc("POST /exercises/query-logic", s.handleQueryLogic)
 	mux.Handle("POST /lab/reset", auth.ProtectCSRF(http.HandlerFunc(s.handleLabReset)))

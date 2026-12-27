@@ -201,3 +201,30 @@ func TestParsePageTemplates_NoBlockCollisionsAndModeBanners(t *testing.T) {
 		t.Errorf("page b output = %q, want %q", outB.String(), "mode=secure|PAGE_B")
 	}
 }
+
+func TestHandler_RejectsForeignHostHeader(t *testing.T) {
+	srv := newTestServer(t, false)
+	get := func(host string) int {
+		req := httptest.NewRequest(http.MethodGet, "/health", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	for _, host := range []string{"127.0.0.1:8080", "localhost:8080", "localhost", "[::1]:8080", "[::1]"} {
+		if code := get(host); code != http.StatusOK {
+			t.Errorf("Host %q: got %d, want 200", host, code)
+		}
+	}
+	for _, host := range []string{"evil.example:8080", "127.0.0.1.evil.example", ""} {
+		if code := get(host); code != http.StatusForbidden {
+			t.Errorf("Host %q: got %d, want 403", host, code)
+		}
+	}
+
+	srv.cfg.AllowNonLocalhost = true
+	if code := get("lab.example"); code != http.StatusOK {
+		t.Errorf("--allow-non-localhost: got %d, want 200", code)
+	}
+}
