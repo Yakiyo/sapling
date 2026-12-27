@@ -9,12 +9,12 @@ import (
 )
 
 const (
-	MaxNicknameLen    = 64
-	MaxEmailLen       = 120
-	MaxAddressLen     = 200
-	MaxPhoneLen       = 32
-	MinPasswordLen    = 8
-	MaxPasswordBytes  = 72 // bcrypt maximum input length
+	MaxNicknameLen   = 64
+	MaxEmailLen      = 120
+	MaxAddressLen    = 200
+	MaxPhoneLen      = 32
+	MinPasswordLen   = 8
+	MaxPasswordBytes = 72 // bcrypt maximum input length
 )
 
 var phonePattern = regexp.MustCompile(`^[0-9+\-().\s]+$`)

@@ -2,7 +2,6 @@ package web
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/Yakiyo/sapling/internal/db"
@@ -158,7 +157,8 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		vulnRaw     string
+		sqlBefore   string
+		sqlAfter    string
 		secureSQL   string
 		secParams   []model.QueryParam
 		vulnExplain string
@@ -166,10 +166,8 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if scenario == "profile" {
-		vulnRaw = fmt.Sprintf(
-			"UPDATE credential SET nickname='%s', email='alice@seed.test', address='100 Lab Way', PhoneNumber='555-0101' WHERE ID=2",
-			input,
-		)
+		sqlBefore = "UPDATE credential SET nickname='"
+		sqlAfter = "', email='alice@seed.test', address='100 Lab Way', PhoneNumber='555-0101' WHERE ID=2"
 		secureSQL = "UPDATE credential SET nickname = ?, Email = ?, Address = ?, PhoneNumber = ? WHERE ID = ?"
 		secParams = []model.QueryParam{
 			{Name: "nickname", Value: input},
@@ -181,10 +179,8 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 		vulnExplain = "User input is concatenated directly into the SET clause. A single quote closes nickname, allowing extra column assignments (like Salary=1 or Password=SHA1(...)) and a new WHERE clause, while '#' comments out the original WHERE ID=2 restriction."
 		secExplain = "The UPDATE statement structure and WHERE ID = ? clause are fixed before your input arrives. Input is bound strictly as a literal string value for nickname — it can never alter Salary, Password, or another user's row."
 	} else {
-		vulnRaw = fmt.Sprintf(
-			"SELECT id, name, eid, salary, birth, ssn, phonenumber, address, email, nickname FROM credential WHERE name = '%s' AND Password = '%s'",
-			input, db.SHA1Hex(password),
-		)
+		sqlBefore = "SELECT id, name, eid, salary, birth, ssn, phonenumber, address, email, nickname FROM credential WHERE name = '"
+		sqlAfter = "' AND Password = '" + db.SHA1Hex(password) + "'"
 		secureSQL = "SELECT ID, Name, EID, Salary, birth, ssn, PhoneNumber, Address, Email, nickname, PasswordBcrypt FROM credential WHERE Name = ? LIMIT 1"
 		secParams = []model.QueryParam{
 			{Name: "username", Value: input},
@@ -194,7 +190,7 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 		secExplain = "The SELECT statement structure is compiled separately from data. The database searches strictly for a row whose literal Name equals the bound value, then verifies the salted bcrypt hash in Go memory."
 	}
 
-	prepared, rewrote, err := db.PrepareVulnQuery(vulnRaw)
+	prepared, rewrote, err := db.PrepareVulnQuery(sqlBefore + input + sqlAfter)
 	blocked := err != nil
 	vulnErr := ""
 	if err != nil {
@@ -206,7 +202,7 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 		PageData:          s.pageData(w, r, "Query Logic Lab", "portal", "logic"),
 		Scenario:          scenario,
 		Input:             input,
-		VulnSegments:      model.BuildSQLSegments(vulnRaw, input),
+		VulnSegments:      model.BuildSQLSegments(sqlBefore, input, sqlAfter),
 		VulnPrepared:      prepared,
 		VulnRewrote:       rewrote,
 		VulnBlocked:       blocked,

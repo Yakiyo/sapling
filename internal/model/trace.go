@@ -1,7 +1,5 @@
 package model
 
-import "strings"
-
 // TraceMode identifies which execution mode produced a QueryTrace.
 type TraceMode string
 
@@ -83,24 +81,18 @@ type SQLSegment struct {
 	IsUserInput bool
 }
 
-// BuildSQLSegments splits sqlText into plain and highlighted segments around the
-// first occurrence of target (if non-empty). Safe against XSS because callers
-// render Text through Go's html/template without template.HTML.
-func BuildSQLSegments(sqlText, target string) []SQLSegment {
-	if target == "" {
-		return []SQLSegment{{Text: sqlText}}
+// BuildSQLSegments joins the SQL text around a user input, marking the input
+// for highlighting. Taking the parts separately, rather than searching for the
+// input, keeps inputs such as "name" from matching the surrounding SQL.
+// Safe against XSS because callers render Text through Go's html/template
+// without template.HTML.
+func BuildSQLSegments(before, input, after string) []SQLSegment {
+	if input == "" {
+		return []SQLSegment{{Text: before + after}}
 	}
-	idx := strings.Index(sqlText, target)
-	if idx < 0 {
-		return []SQLSegment{{Text: sqlText}}
+	return []SQLSegment{
+		{Text: before},
+		{Text: input, IsUserInput: true},
+		{Text: after},
 	}
-	var segs []SQLSegment
-	if idx > 0 {
-		segs = append(segs, SQLSegment{Text: sqlText[:idx]})
-	}
-	segs = append(segs, SQLSegment{Text: sqlText[idx : idx+len(target)], IsUserInput: true})
-	if rest := sqlText[idx+len(target):]; rest != "" {
-		segs = append(segs, SQLSegment{Text: rest})
-	}
-	return segs
 }
