@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -208,27 +209,47 @@ func Seed(ctx context.Context, conn *sql.DB) (int, error) {
 	return inserted, nil
 }
 
-// Reset transactionally restores the credential table to the exact 6 canonical
-// SEED Labs fixtures, recreating schema tables first if they were dropped.
+// Reset transactionally rebuilds the database from schema.sql and restores the
+// exact 6 canonical SEED Labs fixtures.
+//
+// It drops every user-created object rather than only deleting rows, so it also
+// recovers from altered columns, replaced tables or views, and leftover triggers.
 func Reset(ctx context.Context, conn *sql.DB) error {
-	if err := InitSchema(ctx, conn); err != nil {
-		return err
-	}
 	fixtures, err := loadHashedFixtures()
 	if err != nil {
 		return err
 	}
 
-	tx, err := conn.BeginTx(ctx, nil)
+	c, err := conn.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire reset connection: %w", err)
+	}
+	defer func() { _ = c.Close() }()
+
+	// Undo connection state a console experiment may have left on the single
+	// pooled connection. ROLLBACK fails when no transaction is open; that is fine.
+	_, _ = c.ExecContext(ctx, "ROLLBACK")
+	for _, p := range []string{"PRAGMA query_only=OFF", "PRAGMA foreign_keys=OFF"} {
+		if _, err := c.ExecContext(ctx, p); err != nil {
+			return fmt.Errorf("apply %s: %w", p, err)
+		}
+	}
+	defer func() {
+		_, _ = c.ExecContext(context.WithoutCancel(ctx), "PRAGMA foreign_keys=ON")
+	}()
+
+	tx, err := c.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin reset tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, "DELETE FROM credential"); err != nil {
-		return fmt.Errorf("clear credential table: %w", err)
+	if err := dropUserObjects(ctx, tx); err != nil {
+		return err
 	}
-
+	if _, err := tx.ExecContext(ctx, schemaSQL); err != nil {
+		return fmt.Errorf("recreate schema: %w", err)
+	}
 	stmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO credential (
 			ID, Name, EID, Salary, birth, ssn, PhoneNumber, Address, Email, nickname, Password, PasswordBcrypt
@@ -249,10 +270,6 @@ func Reset(ctx context.Context, conn *sql.DB) error {
 		}
 	}
 
-	if _, err := tx.ExecContext(ctx, "UPDATE sqlite_sequence SET seq = ? WHERE name = 'credential'", len(fixtures)); err != nil {
-		return fmt.Errorf("reset sqlite_sequence: %w", err)
-	}
-
 	if err := setMetaTx(ctx, tx, "seed_version", SeedVersion); err != nil {
 		return err
 	}
@@ -264,6 +281,47 @@ func Reset(ctx context.Context, conn *sql.DB) error {
 		return fmt.Errorf("commit reset tx: %w", err)
 	}
 	return nil
+}
+
+// dropUserObjects removes all triggers, views, and tables except SQLite's own.
+func dropUserObjects(ctx context.Context, tx *sql.Tx) error {
+	for _, kind := range []string{"trigger", "view", "table"} {
+		names, err := objectNames(ctx, tx, kind)
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			quoted := `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+			// IF EXISTS: dropping a virtual table also drops its shadow tables.
+			if _, err := tx.ExecContext(ctx, "DROP "+kind+" IF EXISTS "+quoted); err != nil {
+				return fmt.Errorf("drop %s %s: %w", kind, name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func objectNames(ctx context.Context, tx *sql.Tx, kind string) ([]string, error) {
+	// Virtual tables sort first so their shadow tables are never dropped directly.
+	rows, err := tx.QueryContext(ctx, `
+		SELECT name FROM sqlite_master
+		WHERE type = ? AND name NOT LIKE 'sqlite\_%' ESCAPE '\'
+		ORDER BY sql LIKE 'CREATE VIRTUAL%' DESC, name
+	`, kind)
+	if err != nil {
+		return nil, fmt.Errorf("list %ss: %w", kind, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("list %ss: %w", kind, err)
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
 }
 
 // EnsureSeeded seeds the database automatically if the credential table is empty.

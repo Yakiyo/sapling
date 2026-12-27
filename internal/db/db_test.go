@@ -177,6 +177,57 @@ func TestReset_RestoresAfterMutationAndDrop(t *testing.T) {
 	}
 }
 
+func TestReset_RecoversFromAnyConsoleExperiment(t *testing.T) {
+	cases := map[string][]string{
+		"dropped column":       {"ALTER TABLE credential DROP COLUMN ssn"},
+		"renamed column":       {"ALTER TABLE credential RENAME COLUMN Salary TO pay"},
+		"replaced table":       {"DROP TABLE credential", "CREATE TABLE credential(a)"},
+		"replaced by view":     {"DROP TABLE credential", "CREATE VIEW credential AS SELECT 1 AS a"},
+		"blocking trigger":     {"CREATE TRIGGER t BEFORE DELETE ON credential BEGIN SELECT RAISE(ABORT, 'no'); END"},
+		"open transaction":     {"BEGIN", "DELETE FROM credential"},
+		"read-only connection": {"PRAGMA query_only=ON"},
+		"foreign key child":    {"CREATE TABLE child(id INTEGER REFERENCES credential(ID))", "INSERT INTO child VALUES (2)"},
+		"odd table name":       {`CREATE TABLE "we""ird name"(a)`},
+		"virtual table":        {"CREATE VIRTUAL TABLE notes USING fts5(body)"},
+	}
+	for name, stmts := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			conn, err := Open(filepath.Join(t.TempDir(), "sapling.db"))
+			if err != nil {
+				t.Fatalf("Open failed: %v", err)
+			}
+			defer func() { _ = conn.Close() }()
+			if _, err := Seed(ctx, conn); err != nil {
+				t.Fatalf("Seed failed: %v", err)
+			}
+			for _, s := range stmts {
+				if _, err := conn.ExecContext(ctx, s); err != nil {
+					t.Fatalf("setup %q failed: %v", s, err)
+				}
+			}
+
+			// Twice: reset must be repeatable.
+			for i := 0; i < 2; i++ {
+				if err := Reset(ctx, conn); err != nil {
+					t.Fatalf("Reset #%d failed: %v", i+1, err)
+				}
+			}
+
+			var tables, rows, salary, fk int
+			if err := conn.QueryRowContext(ctx, `SELECT
+				(SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','view','trigger') AND name NOT LIKE 'sqlite%'),
+				(SELECT COUNT(*) FROM credential),
+				(SELECT Salary FROM credential WHERE Name = 'Boby' AND ssn <> ''),
+				(SELECT foreign_keys FROM pragma_foreign_keys)`).Scan(&tables, &rows, &salary, &fk); err != nil {
+				t.Fatalf("query after Reset failed: %v", err)
+			}
+			if tables != 2 || rows != 6 || salary != 30000 || fk != 1 {
+				t.Errorf("after Reset: objects=%d rows=%d boby=%d foreign_keys=%d, want 2, 6, 30000, 1", tables, rows, salary, fk)
+			}
+		})
+	}
+}
 func TestMySQLCompat_EndToEndWithSQLite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "compat.db")
 	conn, err := Open(path)

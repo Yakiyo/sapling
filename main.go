@@ -94,7 +94,7 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 
 	seeded, err := db.EnsureSeeded(ctx, conn)
 	if err != nil {
-		fmt.Fprintf(stderr, "error: failed to seed database: %v\n", err)
+		fmt.Fprintf(stderr, "error: failed to seed database: %v (run \"sapling reset\" to rebuild it)\n", err)
 		return 1
 	}
 	if seeded {
