@@ -265,11 +265,14 @@ func (s *Server) handleSecurePasswordChange(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Rotate the session ID and CSRF token after password change.
-	if _, err := s.sessions.Rotate(w, r, auth.ModeSecure); err != nil {
+	// Rotate this session and sign out the user's other browsers, which may
+	// belong to whoever knew the old password.
+	rotated, err := s.sessions.Rotate(w, r, auth.ModeSecure)
+	if err != nil {
 		http.Error(w, "failed to rotate session", http.StatusInternalServerError)
 		return
 	}
+	s.sessions.DestroyOthers(rotated)
 
 	profile, _, err := secure.GetEmployeeByID(r.Context(), s.db, sess.UserID)
 	if err != nil {
@@ -291,7 +294,7 @@ func (s *Server) handleSecurePasswordChange(w http.ResponseWriter, r *http.Reque
 		CSRFToken:          csrfToken,
 		ShowPasswordChange: true,
 		PasswordAction:     "/secure/profile/password",
-		PasswordNotice:     "Password updated and session rotated successfully.",
+		PasswordNotice:     "Password updated. Your session was rotated and your other sessions were signed out.",
 	}
 	s.render(w, http.StatusOK, "profile_edit.html", data)
 }

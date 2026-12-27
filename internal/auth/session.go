@@ -93,6 +93,9 @@ func (s *Store) Create(w http.ResponseWriter, mode Mode, userID int, userName st
 		return Session{}, err
 	}
 
+	// Logins are rare enough that sweeping here replaces a background job.
+	s.PurgeExpired()
+
 	now := s.now()
 	sess := Session{
 		ID:        id,
@@ -203,6 +206,18 @@ func (s *Store) Destroy(w http.ResponseWriter, r *http.Request, mode Mode) {
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+// DestroyOthers invalidates every other session of the same user and mode,
+// keeping only keep. Used after a password change.
+func (s *Store) DestroyOthers(keep Session) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, sess := range s.sessions {
+		if id != keep.ID && sess.Mode == keep.Mode && sess.UserID == keep.UserID {
+			delete(s.sessions, id)
+		}
+	}
 }
 
 // ClearAll removes all active sessions across both modes (used by lab reset).

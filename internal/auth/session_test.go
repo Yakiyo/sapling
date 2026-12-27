@@ -192,6 +192,13 @@ func TestSession_ExpirationAndClearAll(t *testing.T) {
 	rec2 := httptest.NewRecorder()
 	_, _ = store.Create(rec2, ModeVuln, 3, "Boby")
 	now = now.Add(31 * time.Minute)
+	if _, err := store.Create(httptest.NewRecorder(), ModeVuln, 4, "Ryan"); err != nil {
+		t.Fatalf("Create failed: %v", err)
+	}
+	if n := len(store.sessions); n != 1 {
+		t.Fatalf("Create should sweep expired sessions, %d stored, want 1", n)
+	}
+	now = now.Add(31 * time.Minute)
 	if purged := store.PurgeExpired(); purged != 1 {
 		t.Fatalf("expected 1 purged session, got %d", purged)
 	}
@@ -205,6 +212,31 @@ func TestSession_ExpirationAndClearAll(t *testing.T) {
 	store.ClearAll()
 	if store.Count() != 0 {
 		t.Fatalf("expected 0 sessions after ClearAll, got %d", store.Count())
+	}
+}
+
+func TestSession_DestroyOthers(t *testing.T) {
+	store := NewStore(time.Hour)
+	create := func(mode Mode, id int, name string) Session {
+		sess, err := store.Create(httptest.NewRecorder(), mode, id, name)
+		if err != nil {
+			t.Fatalf("Create failed: %v", err)
+		}
+		return sess
+	}
+	keep := create(ModeSecure, 2, "Alice")
+	other := create(ModeSecure, 2, "Alice")
+	vuln := create(ModeVuln, 2, "Alice")
+	boby := create(ModeSecure, 3, "Boby")
+
+	store.DestroyOthers(keep)
+	if _, ok := store.sessions[other.ID]; ok {
+		t.Error("Alice's other secure session should be gone")
+	}
+	for _, sess := range []Session{keep, vuln, boby} {
+		if _, ok := store.sessions[sess.ID]; !ok {
+			t.Errorf("%s session of %s should be kept", sess.Mode, sess.UserName)
+		}
 	}
 }
 

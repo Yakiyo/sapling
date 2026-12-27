@@ -253,7 +253,8 @@ func TestSecureApp_SR31_SR32_SR33_AndPasswordRotation(t *testing.T) {
 	// Verify Boby still logs in with seedboby (not newboby123).
 	loginSecure(t, handler, "Boby", "seedboby")
 
-	// Password change rotates Alice's session ID.
+	// Password change rotates Alice's session ID and ends her other sessions.
+	otherSID, _, _ := loginSecure(t, handler, "Alice", "seedalice")
 	pwRec := postForm(handler, "/secure/profile/password", url.Values{
 		"csrf_token":       {token},
 		"current_password": {"seedalice"},
@@ -275,6 +276,14 @@ func TestSecureApp_SR31_SR32_SR33_AndPasswordRotation(t *testing.T) {
 	handler.ServeHTTP(oldRec, oldReq)
 	if oldRec.Code != http.StatusFound {
 		t.Fatalf("old session cookie should be invalidated after password change, got %d", oldRec.Code)
+	}
+
+	otherReq := httptest.NewRequest(http.MethodGet, "/secure/home", nil)
+	otherReq.AddCookie(otherSID)
+	otherRec := httptest.NewRecorder()
+	handler.ServeHTTP(otherRec, otherReq)
+	if otherRec.Code != http.StatusFound {
+		t.Fatalf("Alice's other session should end after password change, got %d", otherRec.Code)
 	}
 
 	// Rotated session cookie still works.

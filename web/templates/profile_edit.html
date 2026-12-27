@@ -74,7 +74,7 @@
   <div class="panel">
     <h2>Change Password</h2>
     <p class="muted panel-sub">
-      Requires your current password, hashes the new password with salted <code>bcrypt</code>, and rotates your session ID.
+      Requires your current password, hashes the new password with salted <code>bcrypt</code>, rotates your session ID, and signs out your other sessions.
     </p>
 
     {{if .PasswordError}}
