@@ -32,16 +32,14 @@ func Authenticate(ctx context.Context, conn *sql.DB, username, password string) 
 	trace := model.NewQueryTrace(model.TraceModeVuln, "Vulnerable Login (unsafe_home.php)", intendedTemplate)
 	trace.ExecutedSQL = rawSQL
 
-	prepared, rewrote, err := db.PrepareVulnQuery(rawSQL)
+	prepared, notes, err := db.PrepareVulnQuery(rawSQL)
 	if err != nil {
 		trace.Blocked = true
 		trace.Error = err.Error()
 		return model.Credential{}, false, trace, err
 	}
-	if rewrote {
-		trace.ExecutedSQL = prepared
-		trace.AddCompatNote("Rewrote MySQL '#' line comment to SQLite '--' comment.")
-	}
+	trace.ExecutedSQL = prepared
+	trace.CompatibilityNotes = notes
 
 	ctx, cancel := withQueryTimeout(ctx)
 	defer cancel()

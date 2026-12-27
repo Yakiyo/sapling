@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Yakiyo/sapling/internal/db"
@@ -39,15 +40,13 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 	}
 
 	// Enforce single-statement rule BEFORE command translation or comment rewrite.
-	prepared, rewroteComments, err := db.PrepareVulnQuery(trimmed)
+	prepared, notes, err := db.PrepareVulnQuery(trimmed)
 	if err != nil {
 		trace.Blocked = true
 		trace.Error = err.Error()
 		return ConsoleResult{Trace: trace}, err
 	}
-	if rewroteComments {
-		trace.AddCompatNote("Rewrote MySQL '#' line comment to SQLite '--' comment.")
-	}
+	trace.CompatibilityNotes = notes
 
 	translated, didTranslate := db.TranslateMySQLCommand(prepared)
 	if didTranslate {
@@ -111,6 +110,14 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 			return ConsoleResult{Trace: trace}, err
 		}
 
+		if !strings.Contains(strings.ToLower(trimmed), strings.ToLower(internalColumn)) {
+			var hidden bool
+			cols, outRows, hidden = hideInternalColumn(cols, outRows, didTranslate)
+			if hidden {
+				trace.AddCompatNote("Hid " + internalColumn + ", a Sapling-only column for Secure Mode that the SEED table does not have.")
+			}
+		}
+
 		trace.RowCount = len(outRows)
 		return ConsoleResult{
 			Columns:   cols,
@@ -157,6 +164,28 @@ func checkConsoleStatement(q string) error {
 		}
 	}
 	return nil
+}
+
+// internalColumn exists only for Secure Mode and is not part of the SEED table.
+const internalColumn = "PasswordBcrypt"
+
+// hideInternalColumn removes internalColumn from SELECT * results and, for
+// translated commands such as DESCRIBE, the row that lists it.
+func hideInternalColumn(cols []string, rows [][]string, isSchemaListing bool) ([]string, [][]string, bool) {
+	if isSchemaListing {
+		kept := slices.DeleteFunc(rows, func(row []string) bool {
+			return slices.Contains(row, internalColumn)
+		})
+		return cols, kept, len(kept) != len(rows)
+	}
+	i := slices.Index(cols, internalColumn)
+	if i < 0 {
+		return cols, rows, false
+	}
+	for r := range rows {
+		rows[r] = slices.Delete(rows[r], i, i+1)
+	}
+	return slices.Delete(cols, i, i+1), rows, true
 }
 
 func returnsRows(q string) bool {

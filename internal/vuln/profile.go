@@ -55,16 +55,14 @@ func UpdateProfile(ctx context.Context, conn *sql.DB, sessionUserID int, input P
 	trace := model.NewQueryTrace(model.TraceModeVuln, "Vulnerable Profile Edit (unsafe_edit_backend.php)", intended)
 	trace.ExecutedSQL = rawSQL
 
-	prepared, rewrote, err := db.PrepareVulnQuery(rawSQL)
+	prepared, notes, err := db.PrepareVulnQuery(rawSQL)
 	if err != nil {
 		trace.Blocked = true
 		trace.Error = err.Error()
 		return trace, err
 	}
-	if rewrote {
-		trace.ExecutedSQL = prepared
-		trace.AddCompatNote("Rewrote MySQL '#' line comment to SQLite '--' comment.")
-	}
+	trace.ExecutedSQL = prepared
+	trace.CompatibilityNotes = notes
 
 	ctx, cancel := withQueryTimeout(ctx)
 	defer cancel()

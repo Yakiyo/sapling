@@ -17,7 +17,7 @@ type QueryLogicPageData struct {
 	Password          string
 	VulnSegments      []model.SQLSegment
 	VulnPrepared      string
-	VulnRewrote       bool
+	VulnNotes         []string
 	VulnBlocked       bool
 	VulnError         string
 	VulnExplanation   string
@@ -190,7 +190,7 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 		secExplain = "The SELECT statement structure is compiled separately from data. The database searches strictly for a row whose literal Name equals the bound value, then verifies the salted bcrypt hash in Go memory."
 	}
 
-	prepared, rewrote, err := db.PrepareVulnQuery(sqlBefore + input + sqlAfter)
+	prepared, notes, err := db.PrepareVulnQuery(sqlBefore + input + sqlAfter)
 	blocked := err != nil
 	vulnErr := ""
 	if err != nil {
@@ -204,7 +204,7 @@ func (s *Server) handleQueryLogic(w http.ResponseWriter, r *http.Request) {
 		Input:             input,
 		VulnSegments:      model.BuildSQLSegments(sqlBefore, input, sqlAfter),
 		VulnPrepared:      prepared,
-		VulnRewrote:       rewrote,
+		VulnNotes:         notes,
 		VulnBlocked:       blocked,
 		VulnError:         vulnErr,
 		VulnExplanation:   vulnExplain,

@@ -60,9 +60,9 @@
     <div class="inspector-k">Built SQL (highlighted user input)</div>
     <pre class="sql-pre"><code>{{range .VulnSegments}}{{if .IsUserInput}}<mark class="sql-hl">{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</code></pre>
 
-    {{if .VulnRewrote}}
+    {{if .VulnNotes}}
     <p class="compat-note-box">
-      <strong>Compatibility rewrite:</strong> MySQL <code>#</code> comment translated to SQLite <code>--</code> comment.
+      <strong>Compatibility rewrite:</strong>{{range .VulnNotes}} {{.}}{{end}}
     </p>
     <div class="inspector-k">Prepared SQLite Query</div>
     <pre class="sql-pre"><code>{{.VulnPrepared}}</code></pre>

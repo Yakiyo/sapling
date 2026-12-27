@@ -242,9 +242,9 @@ func TestMySQLCompat_EndToEndWithSQLite(t *testing.T) {
 	}
 
 	// Simulate Task 2.1 login SQL with `#` comment through PrepareVulnQuery.
-	loginSQL, rewrote, err := PrepareVulnQuery("SELECT Name FROM credential WHERE Name = 'Admin'#' AND Password = 'wrong'")
-	if err != nil || !rewrote {
-		t.Fatalf("PrepareVulnQuery failed: rewrote=%v err=%v", rewrote, err)
+	loginSQL, notes, err := PrepareVulnQuery("SELECT Name FROM credential WHERE Name = 'Admin'#' AND Password = 'wrong'")
+	if err != nil || len(notes) != 1 {
+		t.Fatalf("PrepareVulnQuery failed: notes=%v err=%v", notes, err)
 	}
 	var name string
 	if err := conn.QueryRowContext(ctx, loginSQL).Scan(&name); err != nil || name != "Admin" {

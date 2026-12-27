@@ -46,6 +46,15 @@ func TestExecuteConsoleQuery_AT1_AndMySQLCompat(t *testing.T) {
 		t.Errorf("expected SHA-1 hash for Alice, got %q", row["Password"])
 	}
 
+	// The Secure Mode column is hidden unless the student asks for it by name.
+	if _, shown := row["PasswordBcrypt"]; shown || len(res.Rows[0]) != 11 {
+		t.Errorf("SELECT * should show the 11 SEED columns, got %v", res.Columns)
+	}
+	named, err := ExecuteConsoleQuery(ctx, conn, "SELECT PasswordBcrypt FROM credential WHERE Name='Alice'")
+	if err != nil || len(named.Columns) != 1 || len(named.Rows) != 1 {
+		t.Errorf("explicit PasswordBcrypt query: %+v err=%v", named, err)
+	}
+
 	// SHOW TABLES translation.
 	showRes, err := ExecuteConsoleQuery(ctx, conn, "SHOW TABLES;")
 	if err != nil {
@@ -60,8 +69,8 @@ func TestExecuteConsoleQuery_AT1_AndMySQLCompat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DESCRIBE failed: %v", err)
 	}
-	if len(descRes.Rows) != 12 {
-		t.Fatalf("expected 12 columns in DESCRIBE credential, got %d", len(descRes.Rows))
+	if len(descRes.Rows) != 11 {
+		t.Fatalf("expected the 11 SEED columns in DESCRIBE credential, got %d", len(descRes.Rows))
 	}
 
 	// Stacked query blocked in SQL console (Task 2.3).
@@ -131,6 +140,17 @@ func TestAuthenticate_AT21_AT22_AT23_AndFlexibleUnion(t *testing.T) {
 	uCred, ok, _, err := Authenticate(ctx, conn, unionPayload, "")
 	if err != nil || !ok || !uCred.IsAdmin() {
 		t.Fatalf("flexible UNION scan failed: ok=%v err=%v cred=%+v", ok, err, uCred)
+	}
+}
+
+func TestAuthenticate_MySQLOrOperator(t *testing.T) {
+	conn := openSeededDB(t)
+	_, ok, trace, err := Authenticate(context.Background(), conn, "' || 1=1 #", "")
+	if err != nil || !ok {
+		t.Fatalf("|| bypass: ok=%v err=%v", ok, err)
+	}
+	if len(trace.CompatibilityNotes) != 2 {
+		t.Errorf("expected comment and operator notes, got %v", trace.CompatibilityNotes)
 	}
 }
 

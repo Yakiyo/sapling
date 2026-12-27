@@ -181,12 +181,12 @@ func TestRejectStackedStatements(t *testing.T) {
 }
 
 func TestPrepareVulnQuery(t *testing.T) {
-	q, rewrote, err := PrepareVulnQuery("SELECT * FROM credential WHERE name = 'Admin'#' AND Password = ''")
+	q, notes, err := PrepareVulnQuery("SELECT * FROM credential WHERE name = 'Admin'#' AND Password = ''")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !rewrote {
-		t.Fatal("expected rewrote=true")
+	if len(notes) != 1 {
+		t.Fatalf("expected one rewrite note, got %v", notes)
 	}
 	if q != "SELECT * FROM credential WHERE name = 'Admin'--' AND Password = ''" {
 		t.Fatalf("unexpected prepared query: %q", q)
@@ -194,6 +194,26 @@ func TestPrepareVulnQuery(t *testing.T) {
 
 	if _, _, err := PrepareVulnQuery("SELECT 1; DELETE FROM credential; #"); !errors.Is(err, ErrStackedQuery) {
 		t.Fatalf("expected ErrStackedQuery, got %v", err)
+	}
+}
+
+func TestRewriteOperators(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"a || b", "a  OR  b"},
+		{"''||1=1", "'' OR 1=1"},
+		{"a && b", "a  AND  b"},
+		{"a | b & c", "a | b & c"},
+		{"'a||b' = \"c&&d\"", "'a||b' = \"c&&d\""},
+		{"1 -- x || y\n|| 2", "1 -- x || y\n OR  2"},
+		{"/* || */ 1", "/* || */ 1"},
+		{"|", "|"},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		got, changed := RewriteOperators(tc.in)
+		if got != tc.want || changed != (tc.in != tc.want) {
+			t.Errorf("RewriteOperators(%q) = %q, %v; want %q", tc.in, got, changed, tc.want)
+		}
 	}
 }
 
@@ -209,6 +229,11 @@ func TestTranslateMySQLCommand(t *testing.T) {
 		{"DESCRIBE credential;", true, `PRAGMA table_info("credential")`},
 		{"desc `credential`", true, `PRAGMA table_info("credential")`},
 		{"SELECT * FROM credential WHERE Name='Alice';", false, "SELECT * FROM credential"},
+		{"SHOW COLUMNS FROM credential;", true, `PRAGMA table_info("credential")`},
+		{"DESCRIBE credential; -- note", true, `PRAGMA table_info("credential")`},
+		{"SHOW DATABASES;", true, "sqllab_users"},
+		{"use sqllab_users;", true, "Database changed"},
+		{"use other_db;", false, "use other_db"},
 		{"DESCRIBE bad;name", false, "DESCRIBE bad;name"},
 	}
 

@@ -12,22 +12,70 @@ import (
 // PHP mysqli::query()'s single-statement restriction (SEED Task 2.3).
 var ErrStackedQuery = errors.New("multi-statement (stacked) SQL execution is disabled (matching PHP mysqli::query() restriction)")
 
+// commandEnd matches an optional semicolon and a trailing (rewritten) comment.
+const commandEnd = `\s*;?\s*(?:--.*)?$`
+
 var (
-	showTablesRe = regexp.MustCompile(`(?is)^\s*SHOW\s+(?:FULL\s+)?TABLES\s*;?\s*$`)
-	describeRe   = regexp.MustCompile(`(?is)^\s*(?:DESCRIBE|DESC)\s+` + "`?" + `([A-Za-z_][A-Za-z0-9_]*)` + "`?" + `\s*;?\s*$`)
+	showTablesRe    = regexp.MustCompile(`(?is)^\s*SHOW\s+(?:FULL\s+)?TABLES` + commandEnd)
+	showDatabasesRe = regexp.MustCompile(`(?is)^\s*SHOW\s+(?:DATABASES|SCHEMAS)` + commandEnd)
+	useRe           = regexp.MustCompile("(?is)^\\s*USE\\s+`?sqllab_users`?" + commandEnd)
+	describeRe      = regexp.MustCompile("(?is)^\\s*(?:DESCRIBE|DESC|SHOW\\s+(?:FULL\\s+)?COLUMNS\\s+(?:FROM|IN))\\s+`?([A-Za-z_][A-Za-z0-9_]*)`?" + commandEnd)
 )
 
 // PrepareVulnQuery enforces single-statement execution and rewrites MySQL `#`
-// line comments outside quoted literals to SQLite `--` line comments.
+// comments and `||` / `&&` operators to their SQLite equivalents. It returns
+// one note per kind of rewrite for display in the Query Inspector.
 //
 // This function MUST only be invoked by internal/vuln and the /sql console —
 // never by internal/secure.
-func PrepareVulnQuery(sqlText string) (prepared string, rewroteComments bool, err error) {
+func PrepareVulnQuery(sqlText string) (prepared string, notes []string, err error) {
 	if err := RejectStackedStatements(sqlText); err != nil {
-		return "", false, err
+		return "", nil, err
 	}
-	prepared, rewroteComments = RewriteComments(sqlText)
-	return prepared, rewroteComments, nil
+	prepared, changed := RewriteComments(sqlText)
+	if changed {
+		notes = append(notes, "Rewrote MySQL '#' line comment to SQLite '--' comment.")
+	}
+	prepared, changed = RewriteOperators(prepared)
+	if changed {
+		notes = append(notes, "Rewrote MySQL '||' / '&&' to OR / AND.")
+	}
+	return prepared, notes, nil
+}
+
+// RewriteOperators replaces `||` with OR and `&&` with AND outside quotes and
+// comments. SQLite reads `||` as string concatenation, whereas MySQL 8.0 treats
+// it as a logical OR by default. Run it after RewriteComments.
+func RewriteOperators(sqlText string) (rewritten string, changed bool) {
+	var b strings.Builder
+	n := len(sqlText)
+	for i := 0; i < n; {
+		end := i + 1
+		pair := ""
+		if i+1 < n {
+			pair = sqlText[i : i+2]
+		}
+		switch {
+		case sqlText[i] == '\'' || sqlText[i] == '"' || sqlText[i] == '`':
+			end = scanQuoted(sqlText, i, sqlText[i])
+		case pair == "--":
+			end = scanLineComment(sqlText, i)
+		case pair == "/*":
+			end = scanBlockComment(sqlText, i)
+		case pair == "||", pair == "&&":
+			if pair == "||" {
+				b.WriteString(" OR ")
+			} else {
+				b.WriteString(" AND ")
+			}
+			changed = true
+			i += 2
+			continue
+		}
+		b.WriteString(sqlText[i:end])
+		i = end
+	}
+	return b.String(), changed
 }
 
 // RewriteComments performs a quote- and comment-aware rewrite of MySQL `#`
@@ -35,7 +83,7 @@ func PrepareVulnQuery(sqlText string) (prepared string, rewroteComments bool, er
 //
 // Characters inside single quotes ('...'), double quotes ("..."), backticks
 // (`...`), existing `--` line comments, and `/* ... */` block comments are
-// preserved verbatim (including SQL-standard doubled escapes such as '').
+// preserved verbatim (including SQL-standard doubled escapes such as ”).
 func RewriteComments(sqlText string) (rewritten string, changed bool) {
 	var b strings.Builder
 	b.Grow(len(sqlText) + 4)
@@ -126,10 +174,16 @@ func RejectStackedStatements(sqlText string) error {
 }
 
 // TranslateMySQLCommand translates MySQL exploratory commands commonly used in
-// SEED Task 1 (SHOW TABLES, DESCRIBE <table>) into equivalent SQLite queries.
+// SEED Task 1 (USE, SHOW DATABASES/TABLES/COLUMNS, DESCRIBE) into SQLite queries.
 func TranslateMySQLCommand(sqlText string) (translated string, didTranslate bool) {
 	if showTablesRe.MatchString(sqlText) {
 		return "SELECT name AS Tables_in_sapling FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;", true
+	}
+	if showDatabasesRe.MatchString(sqlText) {
+		return "SELECT 'sqllab_users' AS \"Database\";", true
+	}
+	if useRe.MatchString(sqlText) {
+		return "SELECT 'Database changed' AS Result;", true
 	}
 	if m := describeRe.FindStringSubmatch(sqlText); m != nil {
 		return fmt.Sprintf(`PRAGMA table_info("%s");`, m[1]), true
@@ -138,7 +192,7 @@ func TranslateMySQLCommand(sqlText string) (translated string, didTranslate bool
 }
 
 // scanQuoted advances past a quoted literal or identifier starting at start
-// with delimiter quote, respecting SQL-standard doubled escapes (e.g., '').
+// with delimiter quote, respecting SQL-standard doubled escapes (e.g., ”).
 func scanQuoted(s string, start int, quote byte) int {
 	n := len(s)
 	for i := start + 1; i < n; i++ {
