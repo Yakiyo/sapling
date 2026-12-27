@@ -39,6 +39,7 @@ type SQLConsolePageData struct {
 	Query        string
 	HasResult    bool
 	HasRows      bool
+	Truncated    bool
 	Columns      []string
 	Rows         [][]string
 	RowsAffected int64
@@ -122,6 +123,7 @@ func (s *Server) handleSQLConsoleExec(w http.ResponseWriter, r *http.Request) {
 		Columns:      res.Columns,
 		Rows:         res.Rows,
 		HasRows:      res.HasRows,
+		Truncated:    res.Truncated,
 		RowsAffected: res.RowsAffected,
 	}
 	if res.Trace != nil {

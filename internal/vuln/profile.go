@@ -66,8 +66,12 @@ func UpdateProfile(ctx context.Context, conn *sql.DB, sessionUserID int, input P
 		trace.AddCompatNote("Rewrote MySQL '#' line comment to SQLite '--' comment.")
 	}
 
+	ctx, cancel := withQueryTimeout(ctx)
+	defer cancel()
+
 	res, err := conn.ExecContext(ctx, prepared)
 	if err != nil {
+		err = queryErr(ctx, err)
 		trace.Error = err.Error()
 		return trace, err
 	}

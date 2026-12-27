@@ -55,7 +55,7 @@
     {{if .HasRows}}
     <div class="section-head">
       <h2 class="section-title">Results</h2>
-      <span class="muted">{{len .Rows}} row(s) returned</span>
+      <span class="muted">{{len .Rows}} row(s) returned{{if .Truncated}} (limit reached; more rows exist){{end}}</span>
     </div>
     <div class="table-wrap">
       <table class="data-table">

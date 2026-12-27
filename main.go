@@ -227,6 +227,9 @@ func runSQL(ctx context.Context, args []string, getenv func(string) string, stdi
 		}
 		_ = tw.Flush()
 		fmt.Fprintf(stdout, "(%d row(s))\n", len(res.Rows))
+		if res.Truncated {
+			fmt.Fprintln(stdout, "(limit reached; more rows exist)")
+		}
 		return 0
 	}
 

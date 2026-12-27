@@ -23,6 +23,7 @@ type ConsoleResult struct {
 	Rows         [][]string
 	RowsAffected int64
 	HasRows      bool
+	Truncated    bool // more than maxConsoleRows rows were available
 	Trace        *model.QueryTrace
 }
 
@@ -61,10 +62,14 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 		return ConsoleResult{Trace: trace}, err
 	}
 
+	ctx, cancel := withQueryTimeout(ctx)
+	defer cancel()
+
 	// Dispatch row-returning queries via QueryContext and write/DDL via ExecContext.
 	if returnsRows(prepared) {
 		rows, err := conn.QueryContext(ctx, prepared)
 		if err != nil {
+			err = queryErr(ctx, err)
 			trace.Error = err.Error()
 			return ConsoleResult{Trace: trace}, err
 		}
@@ -72,18 +77,25 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 
 		cols, err := rows.Columns()
 		if err != nil {
+			err = queryErr(ctx, err)
 			trace.Error = err.Error()
 			return ConsoleResult{Trace: trace}, err
 		}
 
 		var outRows [][]string
+		truncated := false
 		for rows.Next() {
+			if len(outRows) == maxConsoleRows {
+				truncated = true
+				break
+			}
 			vals := make([]any, len(cols))
 			ptrs := make([]any, len(cols))
 			for i := range vals {
 				ptrs[i] = &vals[i]
 			}
 			if err := rows.Scan(ptrs...); err != nil {
+				err = queryErr(ctx, err)
 				trace.Error = err.Error()
 				return ConsoleResult{Trace: trace}, err
 			}
@@ -94,21 +106,24 @@ func ExecuteConsoleQuery(ctx context.Context, conn *sql.DB, rawQuery string) (Co
 			outRows = append(outRows, rowStrs)
 		}
 		if err := rows.Err(); err != nil {
+			err = queryErr(ctx, err)
 			trace.Error = err.Error()
 			return ConsoleResult{Trace: trace}, err
 		}
 
 		trace.RowCount = len(outRows)
 		return ConsoleResult{
-			Columns: cols,
-			Rows:    outRows,
-			HasRows: true,
-			Trace:   trace,
+			Columns:   cols,
+			Rows:      outRows,
+			HasRows:   true,
+			Truncated: truncated,
+			Trace:     trace,
 		}, nil
 	}
 
 	res, err := conn.ExecContext(ctx, prepared)
 	if err != nil {
+		err = queryErr(ctx, err)
 		trace.Error = err.Error()
 		return ConsoleResult{Trace: trace}, err
 	}

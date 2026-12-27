@@ -43,8 +43,12 @@ func Authenticate(ctx context.Context, conn *sql.DB, username, password string) 
 		trace.AddCompatNote("Rewrote MySQL '#' line comment to SQLite '--' comment.")
 	}
 
+	ctx, cancel := withQueryTimeout(ctx)
+	defer cancel()
+
 	rows, err := conn.QueryContext(ctx, prepared)
 	if err != nil {
+		err = queryErr(ctx, err)
 		trace.Error = err.Error()
 		return model.Credential{}, false, trace, err
 	}
@@ -52,6 +56,7 @@ func Authenticate(ctx context.Context, conn *sql.DB, username, password string) 
 
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
+			err = queryErr(ctx, err)
 			trace.Error = err.Error()
 			return model.Credential{}, false, trace, err
 		}
@@ -61,6 +66,7 @@ func Authenticate(ctx context.Context, conn *sql.DB, username, password string) 
 
 	cred, err := scanCredentialFlexible(rows)
 	if err != nil {
+		err = queryErr(ctx, err)
 		trace.Error = err.Error()
 		return model.Credential{}, false, trace, err
 	}
@@ -73,11 +79,11 @@ func Authenticate(ctx context.Context, conn *sql.DB, username, password string) 
 // never panic or crash the server.
 func scanCredentialFlexible(rows *sql.Rows) (model.Credential, error) {
 	var (
-		id, salary                           sql.NullInt64
-		name, eid, birth, ssn                sql.NullString
-		phone, address, email, nickname      sql.NullString
-		rawCols                              []any
-		cols, err                            = rows.Columns()
+		id, salary                      sql.NullInt64
+		name, eid, birth, ssn           sql.NullString
+		phone, address, email, nickname sql.NullString
+		rawCols                         []any
+		cols, err                       = rows.Columns()
 	)
 	if err != nil {
 		return model.Credential{}, err
