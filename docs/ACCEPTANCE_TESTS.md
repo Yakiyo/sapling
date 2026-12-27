@@ -26,7 +26,7 @@ Before every acceptance test, the database is initialized via `Reset()` to the c
 - **Initial DB State:** Canonical baseline fixtures (`Alice` exists with `EID=EID5001`, `Salary=20000`, fictional `ssn`, `birth`, `email`, `nickname`, `Password`).
 - **Input / Operation:**
   - CLI: `sapling sql "SELECT * FROM credential WHERE Name='Alice';"`
-  - Web SQL Console: `POST /sql` with `query=SELECT * FROM credential WHERE Name='Alice';`
+  - Web SQL Console: `POST /sql` with `query=SELECT * FROM credential WHERE Name='Alice';` and the page's `csrf_token`
 - **Expected HTTP Behavior:** `200 OK` on `/sql` (or exit code `0` on CLI).
 - **Expected DB State:** Unchanged (read-only query).
 - **Expected Application Output:** Exactly 1 row returned containing Alice's complete record (`ID=2`, `Name=Alice`, `EID=EID5001`, `Salary=20000`, `birth`, `ssn`, `PhoneNumber`, `Address`, `Email`, `nickname`, and 40-char SHA-1 `Password` hash).

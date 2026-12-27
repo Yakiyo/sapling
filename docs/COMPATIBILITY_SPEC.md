@@ -13,11 +13,11 @@ To prevent ongoing compatibility drift across upstream database releases, this p
 |---|---|---|
 | **Reference MySQL Target** | **MySQL 8.0 (LTS)** | Matches the SEED Labs 20.04 `Web_SQL_Injection` container (`--default-authentication-plugin=mysql_native_password`, `utf8mb4_0900_ai_ci` case-insensitive collation, `#` comments, `SHA1()`, and PHP `mysqli::query()` single-statement enforcement). |
 | **SQLite Driver (Go Module)** | **`modernc.org/sqlite v1.37.0`** | Pinned explicitly in `go.mod` / `go.sum` (pure Go, `CGO_ENABLED=0`). |
-| **Embedded SQLite Engine** | **SQLite 3.49.0** | Bundled deterministically inside `modernc.org/sqlite v1.37.0`; asserted in automated tests via `SELECT sqlite_version()`. |
-| **Go Language Baseline** | **Go 1.22+** | Minimum module version (`go 1.22` in `go.mod`) for enhanced `http.ServeMux` routing. |
+| **Embedded SQLite Engine** | **SQLite 3.49.1** | Bundled deterministically inside `modernc.org/sqlite v1.37.0`; asserted in automated tests via `SELECT sqlite_version()`. |
+| **Go Language Baseline** | **Go 1.23+** | Minimum module version (`go 1.23.0` in `go.mod`) for enhanced `http.ServeMux` routing. |
 
 > [!IMPORTANT]
-> **Version Freeze Policy:** All SQL compatibility rules (`internal/db/mysqlcompat.go`), fixtures, and acceptance tests are engineered **strictly for MySQL 8.0 compatibility on `modernc.org/sqlite v1.37.0` (SQLite 3.49.0)**. Do not upgrade `modernc.org/sqlite` or chase MySQL 8.4/9.x changes unless a critical security fix requires it, and only after re-running the full 7-task acceptance suite.
+> **Version Freeze Policy:** All SQL compatibility rules (`internal/db/mysqlcompat.go`), fixtures, and acceptance tests are engineered **strictly for MySQL 8.0 compatibility on `modernc.org/sqlite v1.37.0` (SQLite 3.49.1)**. Do not upgrade `modernc.org/sqlite` or chase MySQL 8.4/9.x changes unless a critical security fix requires it, and only after re-running the full 7-task acceptance suite.
 
 ---
 
@@ -75,7 +75,7 @@ To support both the original SEED Labs assignment instructions (including Task 2
 | `GET /unsafe_home.php` | `GET /vuln/home` | `GET` (and `POST` fallback) | `username`, `Password` | Authenticates via vulnerable `SELECT`; sets session cookie; if `Name == 'Admin'` renders **all** employee records, else renders only the logged-in employee's record |
 | `GET /unsafe_edit_frontend.php` | `GET /vuln/profile/edit` | `GET` | — | Renders the Edit Profile form for the logged-in user |
 | `GET /unsafe_edit_backend.php` | `POST /vuln/profile/edit` | `GET` and `POST` | `NickName`, `Email`, `Address`, `PhoneNumber`, `Password` | Executes vulnerable `UPDATE credential SET ... WHERE ID=<session_id>` and redirects to home/profile |
-| `GET /logout.php` | `POST /vuln/logout` | `GET` / `POST` | — | Destroys vulnerable session and redirects to login |
+| `GET /logoff.php` (also `/logout.php`) | `POST /vuln/logout` | `GET` / `POST` | — | Destroys vulnerable session and redirects to login |
 | `GET /sql` & CLI `sapling sql` | — | `GET` / `POST` / CLI | `query` | Built-in SQL Console enabling **Task 1** without requiring external `mysql` or `sqlite3` binaries |
 
 ### Exact Vulnerable SQL Query Templates

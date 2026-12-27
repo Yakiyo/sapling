@@ -105,7 +105,6 @@ func runServe(ctx context.Context, args []string, getenv func(string) string, st
 		fmt.Fprintf(stdout, "Initialized and seeded baseline SEED fixtures into %s\n", cfg.DBPath)
 	}
 
-
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		fmt.Fprintf(stderr, "error: failed to listen on %s: %v\n", cfg.Addr(), err)

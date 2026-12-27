@@ -200,7 +200,7 @@ func (s *Server) renderVulnDashboard(w http.ResponseWriter, r *http.Request, use
 		IsAdmin:      user.IsAdmin(),
 		Employees:    employees,
 		EditURL:      "/unsafe_edit_frontend.php",
-		LogoutURL:    "/logout.php",
+		LogoutURL:    "/logoff.php",
 		LogoutMethod: http.MethodGet,
 	}
 	s.render(w, http.StatusOK, "home_dashboard.html", data)

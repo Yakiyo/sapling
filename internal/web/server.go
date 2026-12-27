@@ -140,6 +140,7 @@ func (s *Server) Routes() http.Handler {
 		mux.Handle("GET /unsafe_edit_backend.php", requireVuln(s.handleVulnProfileEditSubmit))
 		mux.Handle("POST /unsafe_edit_backend.php", requireVuln(s.handleVulnProfileEditSubmit))
 		mux.Handle("POST /vuln/profile/edit", requireVuln(s.handleVulnProfileEditSubmit))
+		mux.HandleFunc("GET /logoff.php", s.handleVulnLogout) // name used by the SEED lab
 		mux.HandleFunc("GET /logout.php", s.handleVulnLogout)
 		mux.HandleFunc("POST /vuln/logout", s.handleVulnLogout)
 	}

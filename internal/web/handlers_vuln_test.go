@@ -138,7 +138,7 @@ func TestVulnLogin_AT21_AT22_AT23(t *testing.T) {
 	if strings.Contains(loginRec.Body.String(), "900-00-0003") {
 		t.Fatal("Alice dashboard leaked Boby's SSN")
 	}
-	logoutReq := httptest.NewRequest(http.MethodGet, "/logout.php", nil)
+	logoutReq := httptest.NewRequest(http.MethodGet, "/logoff.php", nil)
 	logoutReq.AddCookie(sid)
 	logoutRec := httptest.NewRecorder()
 	handler.ServeHTTP(logoutRec, logoutReq)
@@ -159,6 +159,7 @@ func TestSecureOnly_OmitsAllVulnRoutes(t *testing.T) {
 		"/unsafe_edit_frontend.php",
 		"/vuln/profile/edit",
 		"/unsafe_edit_backend.php",
+		"/logoff.php",
 		"/logout.php",
 		"/sql",
 	} {

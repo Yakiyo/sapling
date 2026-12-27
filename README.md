@@ -6,22 +6,24 @@
 
 ## Project Status
 
-Repository initialized and planning specifications locked. Ready for **Sprint 1**.
+Sprints 1–8 of 11 are done: the vulnerable SEED app (Tasks 1–3.3), the secure counterpart, the SQL console, and the Query Inspector all work. Exercise guides, the formal acceptance suite, and release binaries are still to come.
 
 ## Planning & Specifications
 
 - [docs/PROJECT_PLAN.md](./docs/PROJECT_PLAN.md) — Architecture, directory layout, and 11-sprint roadmap
-- [docs/COMPATIBILITY_SPEC.md](./docs/COMPATIBILITY_SPEC.md) — Locked MySQL 8.0 ↔ SQLite 3.49.0 (`modernc.org/sqlite v1.37.0`) compatibility layer, `credential` schema, and SEED fixtures
+- [docs/COMPATIBILITY_SPEC.md](./docs/COMPATIBILITY_SPEC.md) — Locked MySQL 8.0 ↔ SQLite 3.49.1 (`modernc.org/sqlite v1.37.0`) compatibility layer, `credential` schema, and SEED fixtures
 - [docs/ACCEPTANCE_TESTS.md](./docs/ACCEPTANCE_TESTS.md) — Formal acceptance-test specifications for all 7 SEED tasks (`AT-1`–`AT-3.3`) and Secure Mode regressions (`SR-2.1`–`SR-3.3`)
 - [docs/TEST_MATRIX.md](./docs/TEST_MATRIX.md) — Requirements-to-tests traceability, SEED-task-to-sprint mapping, and Windows 11 / Linux / macOS release matrix
 
-## Planned Quickstart (Post-Implementation)
+## Quickstart
+
+Requires Go 1.23+ until release binaries are available.
 
 ```bash
-# Run from source (requires Go 1.22+)
-go run . seed
-go run . serve
-
-# Or run a standalone release binary (no Go or DB server required)
-./sapling
+go run .                 # start on http://127.0.0.1:8080, seeding ./data/sapling.db on first run
+go run . --secure-only   # secure app only: no vulnerable routes and no SQL console
+go run . sql "SELECT * FROM credential WHERE Name='Alice';"
+go run . reset           # rebuild the database with the 6 baseline employees
 ```
+
+After pulling changes, run `reset` once so an existing database picks up schema updates.

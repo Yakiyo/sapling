@@ -1,7 +1,7 @@
 # Project Plan: Self-Contained SQL Injection Learning Platform (SEED Labs Compatible)
 
 > [!IMPORTANT]
-> **Planning Phase Only:** This master plan and its companion specifications define the architecture, SEED Labs compatibility layer, formal acceptance tests, and 11-sprint implementation roadmap. No application code or workspace files have been created.
+> **Status:** Sprints 1–8 are implemented. Sprints 9–11 (learning portal, formal acceptance suite, release packaging) remain.
 
 ### Companion Planning Artifacts
 - **[COMPATIBILITY_SPEC.md](./COMPATIBILITY_SPEC.md):** Drop-in SEED Labs 20.04 schema, baseline fixtures, HTTP route/parameter compatibility, and MySQL-vs-SQLite technical investigation.
@@ -58,10 +58,10 @@ A student can download a single OS-native binary (Windows 11, Linux, or macOS)�
 
 | Layer | Choice | Justification & Trade-offs |
 |---|---|---|
-| **Language** | **Go 1.22+** | Native cross-compilation (`CGO_ENABLED=0`) for Windows 11, Linux, and macOS; enhanced `http.ServeMux` removes router dependencies. |
+| **Language** | **Go 1.23+** | Native cross-compilation (`CGO_ENABLED=0`) for Windows 11, Linux, and macOS; enhanced `http.ServeMux` removes router dependencies. |
 | **HTTP Server** | `net/http` (stdlib) | Zero external dependencies; native `r.URL.Query()` matches PHP `$_GET` URL-decoding for Task 2.2 `curl` requests. |
-| **Database** | **SQLite 3.49.0** via **`modernc.org/sqlite v1.37.0`** (Pinned) | Pure-Go SQLite driver (zero CGO) pinned to a single stable version in `go.mod` to avoid upstream drift. Supports `RegisterDeterministicScalarFunction` for `SHA1()`. |
-| **Compatibility Target** | **MySQL 8.0 (LTS)** (SEED Labs 20.04) | Fixed behavioral target (`internal/db/mysqlcompat.go`, ~120 lines): quote-aware `#` -> `--` comment translation, `SHA1()` registration, `COLLATE NOCASE`, and multi-statement rejection (Task 2.3). Frozen to MySQL 8.0 + SQLite 3.49.0 only. |
+| **Database** | **SQLite 3.49.1** via **`modernc.org/sqlite v1.37.0`** (Pinned) | Pure-Go SQLite driver (zero CGO) pinned to a single stable version in `go.mod` to avoid upstream drift. Supports `RegisterDeterministicScalarFunction` for `SHA1()`. |
+| **Compatibility Target** | **MySQL 8.0 (LTS)** (SEED Labs 20.04) | Fixed behavioral target (`internal/db/mysqlcompat.go`, ~120 lines): quote-aware `#` -> `--` comment translation, `SHA1()` registration, `COLLATE NOCASE`, and multi-statement rejection (Task 2.3). Frozen to MySQL 8.0 + SQLite 3.49.1 only. |
 | **Password Hashing** | `crypto/sha1` (Vuln) + `golang.org/x/crypto/bcrypt` (Secure) | `Password` stores SHA-1 hex for exact SEED Task 2/3.3 compatibility; `PasswordBcrypt` stores salted `bcrypt` for Secure Mode. |
 | **Templating & UI** | `html/template`, CSS3, Vanilla JS, `embed` | Automatic HTML escaping prevents accidental XSS; `//go:embed` bundles everything into the release binary. |
 
@@ -141,15 +141,15 @@ erDiagram
 | Method & Path | Alias / Mode | Purpose |
 |---|---|---|
 | `GET /` | Portal | Landing page: lab status, links to SEED App, Secure App, SQL Console, and Exercises. |
-| `GET /health` | System | JSON health check (`status`, `db_ok`, `employee_count`, `vuln_enabled`). |
-| `GET /sql` / `POST /sql` | Lab Tool | Built-in Web SQL Console for **Task 1** (supports `SHOW TABLES`, `DESCRIBE credential`, `SELECT ...`). |
+| `GET /health` | System | JSON health check (`status`, `db_ok`, `employee_count`, `vuln_enabled`); 503 `degraded` when the table is missing. |
+| `GET /sql` / `POST /sql` | Lab Tool | Built-in Web SQL Console (CSRF-protected, disabled by `--secure-only`) for **Task 1** (supports `SHOW TABLES`, `DESCRIBE credential`, `SELECT ...`). |
 | `GET /exercises`, `GET /exercises/{slug}` | Learning | Exercise catalog & detailed guides mapped to SEED Tasks 1, 2.1–2.3, 3.1–3.3, and Query Logic. |
 | `POST /lab/reset` | Lab Control | Transactional DB reset restoring all 6 baseline SEED fixtures + clearing sessions. |
 | `GET /index.html`, `GET /vuln/login` | Vulnerable | Login page (`username`, `Password`). |
 | `GET /unsafe_home.php`, `GET /vuln/home` | Vulnerable | **Tasks 2.1, 2.2, 2.3:** Vulnerable `SELECT` login; displays all records for `Admin`, own record for others. |
 | `GET /unsafe_edit_frontend.php`, `GET /vuln/profile/edit` | Vulnerable | Profile edit form (`NickName`, `Email`, `Address`, `PhoneNumber`, `Password`). |
 | `GET` / `POST /unsafe_edit_backend.php`, `POST /vuln/profile/edit` | Vulnerable | **Tasks 3.1, 3.2, 3.3:** Vulnerable `UPDATE credential SET ... WHERE ID=<session_id>`. |
-| `GET /logout.php`, `POST /vuln/logout` | Vulnerable | Clears `sapling_vuln_sid`. |
+| `GET /logoff.php` (SEED name), `GET /logout.php`, `POST /vuln/logout` | Vulnerable | Clears `sapling_vuln_sid`. |
 | `GET` / `POST /secure/login`, `POST /secure/logout` | Secure | Parameterized lookup + `bcrypt` verification + generic error message. |
 | `GET /secure/home` | Secure | Authenticated dashboard (Admin sees directory/records; regular users see own record only). |
 | `GET` / `POST /secure/profile/edit` | Secure | Parameterized `UPDATE` on allowlisted fields bound to `session.ID` + validation. |
@@ -248,7 +248,7 @@ flowchart LR
 ---
 
 ### Sprint 1: Project Foundation, CLI Entrypoint & Configuration
-- **Objective:** Establish Go 1.22+ module, CLI subcommands (`serve` [default], `seed`, `reset`, `sql`, `version`), config loader, loopback safety guard, and graceful shutdown.
+- **Objective:** Establish Go 1.23+ module, CLI subcommands (`serve` [default], `seed`, `reset`, `sql`, `version`), config loader, loopback safety guard, and graceful shutdown.
 - **Tasks:** Create `go.mod`, `.gitignore`, `internal/config/config.go` (default `127.0.0.1:8080`, `--port 0` support for tests, `--secure-only`, `--allow-non-localhost`), `main.go`, `/health` endpoint.
 - **Files:** `go.mod`, `.gitignore`, `main.go`, `internal/config/config.go`, `internal/config/config_test.go`.
 - **Dependencies:** None.
@@ -416,4 +416,4 @@ Full specifications, exact payloads, and pass/fail criteria are maintained in:
 
 **Start with Sprint 1: Project Foundation, CLI Entrypoint & Configuration.**
 
-Sprint 1 establishes the Go 1.22+ module, the `127.0.0.1` localhost safety guard, and the CLI subcommand skeleton (`serve` [default], `seed`, `reset`, `sql`, `version`) so that Sprint 2 can immediately plug in SQLite, `mysqlcompat.go`, and the 6 SEED fixtures on top of a safe, testable foundation.
+Sprint 1 establishes the Go 1.23+ module, the `127.0.0.1` localhost safety guard, and the CLI subcommand skeleton (`serve` [default], `seed`, `reset`, `sql`, `version`) so that Sprint 2 can immediately plug in SQLite, `mysqlcompat.go`, and the 6 SEED fixtures on top of a safe, testable foundation.
